@@ -65,7 +65,7 @@ spec:
           domain: xuty.dev
           path: /
           same_site: "Lax"
-          secure: true
+          secure: "true"
 
         selfservice:
           default_browser_return_url: https://xuty.dev/
