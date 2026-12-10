@@ -32,7 +32,7 @@ spec:
               value: http://kratos-public.identity.svc.cluster.local
 
             - name: KRATOS_BROWSER_URL
-              value: https://api.auth.xuty.dev
+              value: https://api-auth.xuty.dev
 
             - name: COOKIE_SECRET
               valueFrom:

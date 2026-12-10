@@ -38,7 +38,7 @@ spec:
 
         serve:
           public:
-            base_url: https://api.auth.xuty.dev/
+            base_url: https://api-auth.xuty.dev/
             cors:
               enabled: true
               allowed_origins:
@@ -61,7 +61,7 @@ spec:
           allowed_return_urls:
             - https://xuty.dev
             - https://auth.xuty.dev
-            - https://api.auth.xuty.dev
+            - https://api-auth.xuty.dev
           methods:
             password:
               enabled: true
