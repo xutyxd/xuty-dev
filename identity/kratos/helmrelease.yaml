@@ -1,3 +1,4 @@
+
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -7,9 +8,11 @@ metadata:
 spec:
   interval: 5m
   timeout: 5m
+
   install:
     remediation:
       retries: 3
+
   upgrade:
     remediation:
       retries: 3
@@ -54,52 +57,71 @@ spec:
                 - Authorization
                 - Content-Type
               allow_credentials: true
+
           admin:
             base_url: http://kratos-admin.identity.svc.cluster.local
+
+        cookies:
+          domain: xuty.dev
+          path: /
+          same_site: "Lax"
+          secure: true
+
         selfservice:
           default_browser_return_url: https://xuty.dev/
+
           allowed_return_urls:
             - https://xuty.dev
             - https://auth.xuty.dev
             - https://api-auth.xuty.dev
+
           methods:
             password:
               enabled: true
+
           flows:
             error:
               ui_url: https://auth.xuty.dev/error
+
             login:
               ui_url: https://auth.xuty.dev/login
+
             registration:
               ui_url: https://auth.xuty.dev/registration
               enabled: true
+
             settings:
               ui_url: https://auth.xuty.dev/settings
+
             recovery:
               ui_url: https://auth.xuty.dev/recovery
               enabled: true
+
             verification:
               ui_url: https://auth.xuty.dev/verification
               enabled: true
+
             logout:
               after:
                 default_browser_return_url: https://xuty.dev/
+
         session:
           lifespan: 24h
           cookie:
             domain: xuty.dev
-            same_site: Lax
-            secure: true
-        
+            same_site: "Lax"
+
         identity:
           default_schema_id: default
           schemas:
             - id: default
               url: file:///etc/kratos/identity/identity.schema.json
+
         courier:
           smtp:
             connection_uri: ""
             from_address: no-reply@xuty.dev
+
         oauth2_provider:
           url: http://hydra-admin.identity.svc.cluster.local:4445
 
