@@ -4,7 +4,6 @@ namespace: database
 resources:
   - namespace.yaml
   - postgres-ory-credentials.yaml
-  - storage-class.yaml
   - configmap-initdb.yaml
   - statefulset.yaml
   - service.yaml

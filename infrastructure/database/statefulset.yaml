@@ -15,11 +15,8 @@ spec:
         app.kubernetes.io/name: postgres
     spec:
       securityContext:
-        fsGroup: 70
-        runAsGroup: 70
-        runAsUser: 70
-        appArmorProfile:
-          type: Unconfined
+        runAsUser: 999
+        runAsGroup: 999
       containers:
         - name: postgres
           image: postgres:16-alpine # TODO pin digest
@@ -67,8 +64,8 @@ spec:
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "postgres"]
-            initialDelaySeconds: 5
-            periodSeconds: 5
+              initialDelaySeconds: 5
+              periodSeconds: 5
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
@@ -78,12 +75,7 @@ spec:
         - name: initdb
           configMap:
             name: postgres-initdb
-  volumeClaimTemplates:
-    - metadata:
-        name: data
-      spec:
-        accessModes: ["ReadWriteOnce"]
-        storageClassName: database-local
-        resources:
-          requests:
-            storage: 20Gi
+        - name: data
+          hostPath:
+            path: /srv/database/postgres
+            type: DirectoryOrCreate
