@@ -1,0 +1,27 @@
+# Oathkeeper reports NOT ready (/health/ready -> "No rules found.") while it has zero access rules,
+# and that check cannot be disabled. Without a Rule its pod never becomes Ready and the HelmRelease
+# never succeeds.
+#
+# This rule exists only to keep it Ready. It denies everything and only matches the reserved ".invalid"
+# TLD (RFC 2606), which never resolves, so it can never overlap with a real rule (Oathkeeper fails a
+# request that matches two rules). Keep it even once real rules exist: deleting the last real rule
+# must not take Oathkeeper down.
+apiVersion: oathkeeper.ory.sh/v1alpha1
+kind: Rule
+metadata:
+  name: sentinel
+  namespace: identity
+spec:
+  # Not used through the Decision API (ForwardAuth), but required by the Rule CRD.
+  upstream:
+    url: http://sentinel.invalid
+  match:
+    url: <https|http>://sentinel.invalid/<.*>
+    methods:
+      - GET
+  authenticators:
+    - handler: noop
+  authorizer:
+    handler: deny
+  mutators:
+    - handler: noop

@@ -1,0 +1,28 @@
+# Access layer: resources that USE the Ory suite (Oathkeeper Rules, Hydra OAuth2Clients, Keto
+# relations). Separate from "identity" because the Rule and OAuth2Client CRDs are installed by the
+# identity HelmReleases: in the same Kustomization the dry-run would fail (unknown kind).
+# "identity" becomes Ready without waiting for its HelmReleases, so this layer applies right after it.
+# If the CRDs do not exist yet on the first run, this layer retries on its own.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: access
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./access
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: identity
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-settings
+  timeout: 5m

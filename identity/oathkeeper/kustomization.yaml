@@ -6,5 +6,5 @@ resources:
   - helmrelease.yaml
   - networkpolicy.yaml
 # Access rules (kind: Rule) do NOT live here: their CRD is installed by this HelmRelease, so applying
-# them in the same Flux Kustomization would fail the dry-run (unknown kind). They will live in their
-# own layer with dependsOn: identity.
+# them in the same Flux Kustomization would fail the dry-run (unknown kind). They live in the access
+# layer (access/, dependsOn: identity).

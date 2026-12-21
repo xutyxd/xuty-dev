@@ -55,6 +55,7 @@ clusters/homelab/
 prerequisites/               Secrets other layers read with postBuild.substituteFrom (ory-credentials)
 database/                    Shared PostgreSQL (static PV)
 identity/                    Ory suite with HelmReleases: kratos, hydra (+maester), keto (OPL), oathkeeper (+maester)
+access/                      Resources that USE Ory: Oathkeeper Rules (today only a sentinel rule)
 infrastructure/              Platform services: cloudflared
 apps/                        base/ (generic Deployment/Service/Ingress) + one folder per app
 secrets/<namespace>/         Kubernetes Secrets encrypted with SOPS (one file per Secret)
@@ -68,7 +69,7 @@ that use them.
 ### Flux layers and why they are separated
 
 ```
-prerequisites ──> database ──> identity
+prerequisites ──> database ──> identity ──> access
 infrastructure ──> apps
 ```
 
@@ -79,6 +80,8 @@ infrastructure ──> apps
   and the website keep reconciling.
 - **`postBuild` applies to a whole Kustomization.** Only the layers that need the database passwords
   receive them.
+- **CRDs installed by a HelmRelease.** `access` holds Oathkeeper `Rule` resources, whose CRD is
+  installed by the identity HelmReleases: in the same Kustomization the dry-run would fail.
 - **Independent lifecycles.** Rebuilding Ory never drags Postgres or the tunnel with it.
 
 ### Values of the cluster in one place
@@ -295,6 +298,9 @@ curl -s https://oauth.xuty.dev/.well-known/openid-configuration | head -c 300   
   API (ForwardAuth) on every request. Hydra answers *who are you* (one OAuth2 client per actor,
   declared as an `OAuth2Client`), Keto answers *what can you do*. Oathkeeper's proxy (4455) is not used:
   it always strips the trailing slash of the path, which breaks services such as a Docker registry.
+- **Oathkeeper is only Ready with at least one access rule** (`/health/ready` answers "No rules
+  found." otherwise, and it cannot be disabled). `access/oathkeeper-sentinel-rule.yaml` keeps one
+  deny-all rule on the reserved `sentinel.invalid` host: keep it even once real rules exist.
 - The database passwords live only in `ory-credentials`. Git only contains templates with `${...}`.
 
 > The Postgres image runs `database/configmap-initdb.yaml` only on its first start, with an empty data
