@@ -1,0 +1,47 @@
+# Keto is internal only. The pod serves both APIs, so one policy per port keeps them readable:
+# a pod is allowed if ANY policy that selects it allows the traffic.
+# Read API (4466): permission checks.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keto-read
+  namespace: identity
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keto
+      app.kubernetes.io/instance: keto
+  policyTypes: ["Ingress"]
+  ingress:
+    # Oathkeeper (remote_json authorizer -> /relation-tuples/check)
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: oathkeeper
+              app.kubernetes.io/instance: oathkeeper
+      ports:
+        - protocol: TCP
+          port: 4466
+    # TODO(identity-ui): allow the UI here if it checks permissions or lists relations.
+---
+# Write API (4467): only pods that carry the explicit label keto-write-access: "true"
+# (e.g. the Jobs that load relation tuples declared in Git).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keto-write
+  namespace: identity
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keto
+      app.kubernetes.io/instance: keto
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              keto-write-access: "true"
+      ports:
+        - protocol: TCP
+          port: 4467

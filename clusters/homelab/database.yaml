@@ -1,0 +1,35 @@
+# Shared PostgreSQL (used by Ory).
+# Replaces ${KRATOS_PASSWORD}, ${HYDRA_PASSWORD} and ${KETO_PASSWORD} from ory-credentials: each
+# password lives in ONE place and is shared by Postgres (roles) and Ory (DSNs).
+# Its own layer because dependsOn/healthChecks only work between Flux Kustomizations: identity must
+# wait until Postgres is healthy before running the migrations.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: database
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./database
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: prerequisites
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-settings
+      - kind: Secret
+        name: ory-credentials
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: StatefulSet
+      name: postgres
+      namespace: database
+  timeout: 10m

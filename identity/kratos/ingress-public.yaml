@@ -1,0 +1,21 @@
+# Public API of Kratos only. The admin API (4434) is NEVER exposed.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kratos-public
+  namespace: identity
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web # HTTP: Cloudflare terminates TLS
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: api-auth.${BASE_DOMAIN}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kratos-public
+                port:
+                  number: 80

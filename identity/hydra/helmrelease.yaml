@@ -1,0 +1,101 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: hydra # the maester pod is named after it ("hydra-hydra-maester"): see networkpolicy.yaml
+  namespace: identity
+spec:
+  interval: 5m
+  timeout: 5m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: hydra
+      version: "0.64.0"
+      sourceRef:
+        kind: HelmRepository
+        name: ory
+        namespace: identity
+  values:
+    # Our own Secret (SOPS) with the keys the chart expects: secretsSystem, secretsCookie.
+    secret:
+      enabled: false
+      nameOverride: hydra-credentials
+
+    hydra:
+      automigration:
+        enabled: true
+        type: job
+
+      config:
+        dsn: "" # the real DSN comes from the DSN environment variable (see extraEnv)
+
+        serve:
+          public:
+            cors:
+              enabled: true
+              allowed_origins:
+                - "https://${BASE_DOMAIN}"
+                - "https://*.${BASE_DOMAIN}"
+              allowed_methods: [GET, POST, PUT, PATCH, DELETE]
+              allowed_headers: [Authorization, Content-Type]
+              allow_credentials: false
+          cookies:
+            same_site_mode: Lax
+            secure: true
+
+        urls:
+          self:
+            issuer: https://oauth.${BASE_DOMAIN}/
+          # Hydra delegates login/consent/logout to the identity UI (auth.<domain>). The UI accepts the
+          # Kratos login itself and reports it to Hydra through the admin API (4445).
+          # client_credentials (machine to machine) never goes through these screens.
+          # TODO(identity-ui): align these paths with the routes of the UI.
+          login: https://auth.${BASE_DOMAIN}/oauth2/login
+          consent: https://auth.${BASE_DOMAIN}/oauth2/consent
+          logout: https://auth.${BASE_DOMAIN}/oauth2/logout
+          registration: https://auth.${BASE_DOMAIN}/oauth2/registration
+          post_logout_redirect: https://auth.${BASE_DOMAIN}/login
+          # "url" must be the Kratos ADMIN API: Hydra uses it to also end the Kratos session on logout.
+          identity_provider:
+            url: http://kratos-admin.identity.svc.cluster.local
+            publicUrl: http://kratos-public.identity.svc.cluster.local
+
+        strategies:
+          access_token: opaque
+
+        ttl:
+          access_token: 15m
+          refresh_token: 720h
+          id_token: 1h
+          auth_code: 10m
+
+    deployment:
+      extraEnv:
+        - name: DSN
+          valueFrom:
+            secretKeyRef:
+              name: hydra-database
+              key: DSN
+
+    job:
+      extraEnv:
+        - name: DSN
+          valueFrom:
+            secretKeyRef:
+              name: hydra-database
+              key: DSN
+
+    # hydra-maester: controller that turns OAuth2Client resources declared in Git into Hydra clients.
+    maester:
+      enabled: true
+
+    ingress:
+      public:
+        enabled: false # our own Ingress (ingress-public.yaml)
+      admin:
+        enabled: false

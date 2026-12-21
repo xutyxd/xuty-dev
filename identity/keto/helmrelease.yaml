@@ -1,0 +1,71 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: keto
+  namespace: identity
+spec:
+  interval: 5m
+  timeout: 5m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: keto
+      version: "0.64.0"
+      sourceRef:
+        kind: HelmRepository
+        name: ory
+        namespace: identity
+  values:
+    keto:
+      automigration:
+        enabled: true
+        type: job
+
+      config:
+        dsn: "" # the real DSN comes from the DSN environment variable (see extraEnv)
+        namespaces:
+          # Own path OUTSIDE /etc/config: the chart already mounts its (read-only) ConfigMap there, and
+          # a volume nested inside it is fragile.
+          location: file:///etc/keto-opl/namespaces.ts
+        serve:
+          read:
+            host: 0.0.0.0
+            port: 4466
+          write:
+            host: 0.0.0.0
+            port: 4467
+
+    deployment:
+      extraVolumes:
+        - name: keto-namespaces
+          configMap:
+            name: keto-namespaces
+      extraVolumeMounts:
+        - name: keto-namespaces
+          mountPath: /etc/keto-opl
+          readOnly: true
+      extraEnv:
+        - name: DSN
+          valueFrom:
+            secretKeyRef:
+              name: keto-database
+              key: DSN
+
+    job:
+      extraEnv:
+        - name: DSN
+          valueFrom:
+            secretKeyRef:
+              name: keto-database
+              key: DSN
+
+    ingress:
+      read:
+        enabled: false
+      write:
+        enabled: false

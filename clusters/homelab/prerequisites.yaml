@@ -1,0 +1,18 @@
+# Layer 0: Secrets that other layers read with postBuild.substituteFrom (ory-credentials).
+# It must exist BEFORE database and identity are rendered, hence a layer of its own.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: prerequisites
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./prerequisites
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age

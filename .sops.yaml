@@ -1,0 +1,7 @@
+# sops encrypts only data/stringData of the Kubernetes Secrets under secrets/, so the rest of the
+# manifest (kind, name, namespace) stays readable in Git.
+# After changing the key, re-encrypt the existing files with: sops updatekeys <file>
+creation_rules:
+  - path_regex: secrets/.*\.yaml$
+    encrypted_regex: '^(data|stringData)$'
+    age: age1j0j722pxh3ffqnt2apxw4nss5mwuu2u34mw2lcgzpdv6xsyyyfxs0y6mwc

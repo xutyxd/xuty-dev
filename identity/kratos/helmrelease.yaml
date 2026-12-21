@@ -1,0 +1,146 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kratos
+  namespace: identity
+spec:
+  interval: 5m
+  timeout: 5m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: kratos
+      version: "0.64.0"
+      sourceRef:
+        kind: HelmRepository
+        name: ory
+        namespace: identity
+  values:
+    # The chart does not generate the Secret: ours (SOPS) is used instead. Its keys are the ones the
+    # chart expects (secretsDefault, secretsCookie, secretsCipher), no mapping is possible.
+    secret:
+      enabled: false
+      nameOverride: kratos-credentials
+
+    kratos:
+      automigration:
+        enabled: true
+        type: job
+
+      config:
+        dsn: "" # the real DSN comes from the DSN environment variable (see extraEnv)
+
+        serve:
+          public:
+            base_url: https://api-auth.${BASE_DOMAIN}/
+            cors:
+              enabled: true
+              allowed_origins:
+                - "https://${BASE_DOMAIN}"
+                - "https://*.${BASE_DOMAIN}"
+              allowed_methods: [POST, GET, PUT, PATCH, DELETE]
+              allowed_headers: [Authorization, Content-Type]
+              allow_credentials: true
+          admin:
+            base_url: http://kratos-admin.identity.svc.cluster.local
+
+        cookies:
+          domain: ${BASE_DOMAIN}
+          path: /
+          same_site: Lax
+          # No "secure" key on purpose: Kratos already sets Secure when it does not run with --dev.
+          # The v26.2.0 config schema declares it as a string while the code reads a bool, so any
+          # value ("true" or true) keeps Kratos from starting.
+
+        selfservice:
+          # The screens (ui_url) are served by the identity UI at auth.${BASE_DOMAIN}. Until it is
+          # deployed, browser flows redirect to a URL that does not answer; API flows
+          # (/self-service/*/api) and /sessions/whoami already work.
+          default_browser_return_url: https://${BASE_DOMAIN}/
+          allowed_return_urls:
+            - https://${BASE_DOMAIN}
+            - https://auth.${BASE_DOMAIN}
+          methods:
+            password:
+              enabled: true
+          flows:
+            error:
+              ui_url: https://auth.${BASE_DOMAIN}/error
+            login:
+              ui_url: https://auth.${BASE_DOMAIN}/login
+            registration:
+              enabled: true
+              ui_url: https://auth.${BASE_DOMAIN}/registration
+            settings:
+              ui_url: https://auth.${BASE_DOMAIN}/settings
+            recovery:
+              enabled: true
+              ui_url: https://auth.${BASE_DOMAIN}/recovery
+            verification:
+              enabled: true
+              ui_url: https://auth.${BASE_DOMAIN}/verification
+            logout:
+              after:
+                default_browser_return_url: https://${BASE_DOMAIN}/
+
+        session:
+          lifespan: 24h
+          cookie:
+            domain: ${BASE_DOMAIN}
+            same_site: Lax
+
+        identity:
+          default_schema_id: default
+          schemas:
+            - id: default
+              url: file:///etc/kratos/identity/identity.schema.json
+
+        courier:
+          smtp:
+            connection_uri: "" # the real URI comes from COURIER_SMTP_CONNECTION_URI (see extraEnv)
+            from_address: no-reply@${BASE_DOMAIN}
+
+        # Kratos <-> Hydra: Kratos accepts Hydra login challenges through Hydra's admin API.
+        oauth2_provider:
+          url: http://hydra-admin.identity.svc.cluster.local:4445
+
+    # extraEnv is also inherited by the courier StatefulSet (it needs the DSN and the SMTP URI too).
+    deployment:
+      extraVolumes:
+        - name: identity-schema
+          configMap:
+            name: kratos-identity-schema
+      extraVolumeMounts:
+        - name: identity-schema
+          mountPath: /etc/kratos/identity
+          readOnly: true
+      extraEnv:
+        - name: DSN
+          valueFrom:
+            secretKeyRef:
+              name: kratos-database
+              key: DSN
+        - name: COURIER_SMTP_CONNECTION_URI
+          valueFrom:
+            secretKeyRef:
+              name: kratos-smtp
+              key: KRATOS_SMTP
+
+    job:
+      extraEnv:
+        - name: DSN
+          valueFrom:
+            secretKeyRef:
+              name: kratos-database
+              key: DSN
+
+    ingress:
+      public:
+        enabled: false # our own Ingress (ingress-public.yaml): traefik, entrypoint web
+      admin:
+        enabled: false

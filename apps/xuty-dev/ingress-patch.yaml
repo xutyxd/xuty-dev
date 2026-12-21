@@ -1,0 +1,16 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+spec:
+  rules:
+    - host: ${BASE_DOMAIN} # root domain (Cloudflare CNAME flattening)
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: xuty-dev-app # final name, after the namePrefix
+                port:
+                  number: 80

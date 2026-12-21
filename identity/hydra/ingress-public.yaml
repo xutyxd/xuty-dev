@@ -1,0 +1,21 @@
+# Public OAuth2/OIDC endpoint only. The admin API (4445) is NEVER exposed.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hydra-public
+  namespace: identity
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web # HTTP: Cloudflare terminates TLS
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: oauth.${BASE_DOMAIN}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hydra-public
+                port:
+                  number: 4444

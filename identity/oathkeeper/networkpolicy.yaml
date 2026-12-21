@@ -1,0 +1,38 @@
+# Who can reach Oathkeeper.
+#
+# It is used through its Decision API (4456, /decisions) from a Traefik ForwardAuth Middleware:
+# Traefik asks for every request and, on 2xx, forwards the ORIGINAL request to the service itself.
+# The proxy (4455) receives no traffic: it always cleans the path (drops the trailing slash), which
+# breaks services such as a Docker registry (/v2 -> /v2/ redirect loop).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: oathkeeper
+  namespace: identity
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: oathkeeper
+      app.kubernetes.io/instance: oathkeeper
+  policyTypes: ["Ingress"]
+  ingress:
+    # Decision API from the Traefik pod of kube-system
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 4456
+    # Decision API from pods explicitly allowed (label oathkeeper-access: "true")
+    - from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              oathkeeper-access: "true"
+      ports:
+        - protocol: TCP
+          port: 4456

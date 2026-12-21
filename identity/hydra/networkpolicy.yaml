@@ -1,0 +1,51 @@
+# Who can reach Hydra. Selectors use the REAL pod labels set by the chart.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hydra
+  namespace: identity
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: hydra
+      app.kubernetes.io/instance: hydra
+  policyTypes: ["Ingress"]
+  ingress:
+    # Public endpoint (4444): from Traefik (oauth.<domain>) and from Oathkeeper, whose
+    # oauth2_client_credentials authenticator runs a client_credentials grant against it.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: oathkeeper
+              app.kubernetes.io/instance: oathkeeper
+      ports:
+        - protocol: TCP
+          port: 4444
+    # Admin API (4445): Kratos (oauth2_provider), Oathkeeper (token introspection) and hydra-maester.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kratos
+              app.kubernetes.io/instance: kratos
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: oathkeeper
+              app.kubernetes.io/instance: oathkeeper
+        # The maester subchart puts its fullname "<release>-<chart>" in app.kubernetes.io/name:
+        # "hydra-hydra-maester", not "hydra-maester". With the wrong label the policy refuses it and
+        # no OAuth2Client is ever created. It changes if the HelmRelease "hydra" is renamed.
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: hydra-hydra-maester
+              app.kubernetes.io/instance: hydra
+      ports:
+        - protocol: TCP
+          port: 4445
+    # TODO(identity-ui): when the UI is deployed, allow it on 4445 (accept/reject login, consent and
+    # logout challenges) with the label of its pods.

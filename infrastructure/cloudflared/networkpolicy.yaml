@@ -1,0 +1,20 @@
+# cloudflared only needs OUTBOUND traffic. Inbound, only the metrics port is reachable, from the
+# observability namespace (scraping). The kubelet probes are not filtered by NetworkPolicies on k3s.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudflared
+  namespace: cloudflared
+spec:
+  podSelector:
+    matchLabels:
+      app: cloudflared
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - protocol: TCP
+          port: 60123

@@ -1,0 +1,10 @@
+# Values of this cluster, in ONE place. Every layer reads them with postBuild.substituteFrom, so the
+# manifests use ${BASE_DOMAIN} instead of a hard-coded domain. To install the repository on another
+# domain, this is the only file to change.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-settings
+  namespace: flux-system
+data:
+  BASE_DOMAIN: xuty.dev

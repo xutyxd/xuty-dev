@@ -1,0 +1,5 @@
+# Only Secrets that other layers read with postBuild.substituteFrom (database, identity).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../secrets/flux-system/ory-credentials.yaml # KRATOS_/HYDRA_/KETO_PASSWORD, used only through postBuild

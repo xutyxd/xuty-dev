@@ -1,0 +1,49 @@
+# Who can reach Kratos. Selectors use the REAL pod labels set by the chart (check them with
+# kubectl -n identity get pod -l app.kubernetes.io/instance=kratos --show-labels). On k3s a policy that
+# blocks shows up as "connection refused", not as a timeout.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kratos
+  namespace: identity
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kratos
+      app.kubernetes.io/instance: kratos
+  policyTypes: ["Ingress"]
+  ingress:
+    # Public API from Traefik (api-auth.<domain>)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 4433
+    # Public API from Oathkeeper (cookie_session -> /sessions/whoami)
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: oathkeeper
+              app.kubernetes.io/instance: oathkeeper
+      ports:
+        - protocol: TCP
+          port: 4433
+    # Hydra: public API (identity_provider.publicUrl) and admin API (identity_provider.url, used to
+    # end the Kratos session when the user logs out through Hydra)
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: hydra
+              app.kubernetes.io/instance: hydra
+      ports:
+        - protocol: TCP
+          port: 4433
+        - protocol: TCP
+          port: 4434
+    # TODO(identity-ui): when the UI is deployed, allow it here (4433 for self-service flows, 4434 if
+    # it administers identities) with the label of its pods.

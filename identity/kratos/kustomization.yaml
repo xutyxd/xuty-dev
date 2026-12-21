@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: identity
+resources:
+  - kratos-database.yaml
+  - helmrelease.yaml
+  - ingress-public.yaml
+  - networkpolicy.yaml
+
+# The identity schema lives in Git and is mounted into the Kratos pod.
+configMapGenerator:
+  - name: kratos-identity-schema
+    files:
+      - identity.schema.json
+
+generatorOptions:
+  disableNameSuffixHash: true # stable name, referenced from the HelmRelease values

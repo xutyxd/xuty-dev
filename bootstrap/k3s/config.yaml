@@ -1,0 +1,15 @@
+# k3s server configuration. Copy it to /etc/rancher/k3s/config.yaml BEFORE installing k3s
+# (see README, "Install k3s"). Every key is the long form of a `k3s server` flag.
+#
+# k3s version: pinned at install time with INSTALL_K3S_VERSION (see README). Do not use an older
+# version than v1.37.4+k3s1 on Ubuntu 26.04: older runc/containerd builds are hit by AppArmor denying
+# signals between processes of the same container (Postgres crash-loops in recovery, node-exporter
+# restarts thousands of times).
+
+# Only root can read the kubeconfig. The README copies it to ~/.kube/config for the admin user.
+write-kubeconfig-mode: "0600"
+
+disable:
+  # No LoadBalancer implementation: nothing is exposed on the node. Traffic enters through the
+  # Cloudflare Tunnel, which reaches Traefik through its ClusterIP Service.
+  - servicelb

@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: identity
+resources:
+  - namespace.yaml
+  - helmrepository.yaml
+  - kratos
+  - hydra
+  - keto
+  - oathkeeper
+  # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
+  - ../secrets/identity/hydra-credentials.yaml  # secretsSystem, secretsCookie
+  - ../secrets/identity/kratos-credentials.yaml # secretsDefault, secretsCookie, secretsCipher (exactly 32 chars)
+  - ../secrets/identity/kratos-smtp.yaml        # KRATOS_SMTP (SMTP connection URI)

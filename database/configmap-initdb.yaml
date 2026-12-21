@@ -1,0 +1,22 @@
+# The official Postgres image runs /docker-entrypoint-initdb.d ONLY on the first start, with an empty
+# data directory. A role/database added here later is NOT created on an existing cluster: create it by
+# hand (CREATE ROLE / CREATE DATABASE) or start from an empty /srv/database/postgres.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-initdb
+  namespace: database
+data:
+  init.sql: |
+    \getenv kratos_password KRATOS_PASSWORD
+    \getenv hydra_password HYDRA_PASSWORD
+    \getenv keto_password KETO_PASSWORD
+
+    CREATE ROLE kratos LOGIN PASSWORD :'kratos_password';
+    CREATE DATABASE kratos OWNER kratos;
+
+    CREATE ROLE hydra LOGIN PASSWORD :'hydra_password';
+    CREATE DATABASE hydra OWNER hydra;
+
+    CREATE ROLE keto LOGIN PASSWORD :'keto_password';
+    CREATE DATABASE keto OWNER keto;

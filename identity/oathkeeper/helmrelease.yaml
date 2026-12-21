@@ -1,0 +1,137 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: oathkeeper
+  namespace: identity
+spec:
+  interval: 5m
+  timeout: 5m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: oathkeeper
+      version: "0.64.0"
+      sourceRef:
+        kind: HelmRepository
+        name: ory
+        namespace: identity
+  values:
+    # oathkeeper-maester: turns Rule resources declared in Git into Oathkeeper access rules.
+    maester:
+      enabled: true
+
+    oathkeeper:
+      managedAccessRules: false # rules come as CRDs (Rule) through maester
+
+      config:
+        serve:
+          proxy:
+            port: 4455
+          api:
+            port: 4456
+
+        access_rules:
+          # regexp (not glob): rules extract parts of the URL (e.g. a repository name) with <...>
+          # groups, and capture groups only exist with this strategy. It is global: every rule must
+          # be written with regexp syntax.
+          matching_strategy: regexp
+
+        authenticators:
+          # Browser session of Kratos (cookie ory_kratos_session)
+          cookie_session:
+            enabled: true
+            config:
+              check_session_url: http://kratos-public.identity.svc.cluster.local/sessions/whoami
+              preserve_path: true
+              subject_from: identity.id
+              only:
+                - ory_kratos_session
+          # Bearer access tokens issued by Hydra
+          oauth2_introspection:
+            enabled: true
+            config:
+              introspection_url: http://hydra-admin.identity.svc.cluster.local:4445/admin/oauth2/introspect
+          anonymous:
+            enabled: true
+            config:
+              subject: guest
+          noop:
+            enabled: true
+          # Machine credentials: reads "Authorization: Basic <client_id>:<client_secret>" (what
+          # "docker login" sends), runs a client_credentials grant against Hydra and, if Hydra issues a
+          # token, the Subject becomes the client_id. The client never talks to Hydra directly.
+          oauth2_client_credentials:
+            enabled: true
+            config:
+              token_url: http://hydra-public.identity.svc.cluster.local:4444/oauth2/token
+              # A docker push is dozens of requests: without a cache every one would be a grant (and
+              # writes in Postgres). Consequence: revoking a client takes up to 5 min to apply.
+              cache:
+                enabled: true
+                ttl: 5m
+
+        authorizers:
+          allow:
+            enabled: true
+          deny:
+            enabled: true
+          # Asks Keto. remote_json reads 200 = allowed and 403 = denied, so it must call
+          # /relation-tuples/check (the decision is in the status code) and NOT /check/openapi, which
+          # answers 200 even when denying and would allow everything.
+          # The keto-read Service listens on port 80 (4466 is the container port).
+          remote_json:
+            enabled: true
+            config:
+              remote: http://keto-read.identity.svc.cluster.local/relation-tuples/check
+              # Every rule sets its own payload. This default is invalid on purpose: Keto answers 400
+              # and the request is denied.
+              payload: "{}"
+
+        mutators:
+          noop:
+            enabled: true
+          # When a handler is enabled its "config" is mandatory: without it the configuration fails
+          # validation and the pod does not start.
+          header:
+            enabled: true
+            config:
+              headers:
+                X-User-Id: "{{ print .Subject }}"
+
+        errors:
+          fallback:
+            - json
+          handlers:
+            redirect:
+              enabled: true
+              config:
+                to: https://auth.${BASE_DOMAIN}/login
+                return_to_query_param: return_to
+                when:
+                  - error:
+                      - unauthorized
+                    request:
+                      header:
+                        accept:
+                          - text/html
+            json:
+              enabled: true
+              config:
+                verbose: false
+            # 401 with a WWW-Authenticate header: it makes clients like docker resend the request with
+            # Basic credentials. Rules enable it with their own "when".
+            www_authenticate:
+              enabled: true
+              config:
+                realm: ${BASE_DOMAIN}
+
+    ingress:
+      proxy:
+        enabled: false
+      api:
+        enabled: false

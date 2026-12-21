@@ -1,0 +1,6 @@
+# Private age keys: they decrypt every secret of the repository. Never commit them.
+age.key
+age-*.key
+
+# Local reference projects (not part of this repository)
+refs/

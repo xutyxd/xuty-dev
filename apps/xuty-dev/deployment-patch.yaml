@@ -1,0 +1,11 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          # Docker Hub for now. It moves to the self-hosted registry (built by Forgejo Actions) later.
+          image: xutyxd/xuty.dev:1.2.0

@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: xuty-dev
+
+resources:
+  - ../base # generic Deployment/Service/Ingress
+  - namespace.yaml
+
+# Every resource name gets the prefix: the Service becomes "xuty-dev-app".
+namePrefix: xuty-dev-
+
+# Also added to the selectors, so the Service only targets the pods of this app.
+labels:
+  - pairs:
+      app: xuty-dev
+    includeSelectors: true
+
+patches:
+  - path: deployment-patch.yaml
+  - path: ingress-patch.yaml

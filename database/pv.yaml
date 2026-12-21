@@ -1,0 +1,28 @@
+# Static volume: the data lives in /srv/database/postgres on the node (the "database" LV is mounted
+# at /srv/database, see README "Prepare the node").
+#
+# Why a static hostPath PV instead of local-path: k3s rewrites
+# /var/lib/rancher/k3s/server/manifests/local-storage.yaml on every start, so extra paths added to
+# local-path-config are lost. A PV declared in Git does not depend on that file.
+#
+# Node prerequisite (fsGroup does not apply to hostPath, so the owner is set by hand):
+#   sudo mkdir -p /srv/database/postgres && sudo chown 70:70 /srv/database/postgres
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: postgres-data
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain # deleting the PVC never deletes the data
+  storageClassName: "" # no dynamic provisioner
+  claimRef: # reserved for this PVC only
+    namespace: database
+    name: postgres-data
+  hostPath:
+    path: /srv/database/postgres
+    type: Directory # fails if the folder does not exist, instead of creating it owned by root
