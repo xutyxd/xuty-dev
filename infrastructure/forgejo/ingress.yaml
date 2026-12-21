@@ -1,0 +1,21 @@
+# Web UI, API and Git over HTTPS. There is no SSH: Git uses HTTPS with access tokens.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: forgejo
+  namespace: forgejo
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web # HTTP: Cloudflare terminates TLS
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: git.${BASE_DOMAIN}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: forgejo-http
+                port:
+                  number: 3000

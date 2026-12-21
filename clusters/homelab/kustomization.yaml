@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# What the root Kustomization (flux-system) applies. Every file must be listed: one that is not listed
+# is not applied.
+resources:
+  - ../../bootstrap/flux-system # Flux manages its own controllers and Git source
+  - cluster-settings.yaml       # values of this cluster (BASE_DOMAIN)
+  # One Flux Kustomization per layer
+  - prerequisites.yaml
+  - database.yaml
+  - identity.yaml
+  - access.yaml
+  - infrastructure.yaml
+  - apps.yaml

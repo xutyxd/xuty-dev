@@ -1,0 +1,132 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo # release == chart name: resources are named "forgejo", the Service "forgejo-http"
+  namespace: forgejo
+spec:
+  interval: 5m
+  timeout: 5m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: forgejo
+      version: "17.3.5"
+      sourceRef:
+        kind: HelmRepository
+        name: forgejo
+        namespace: forgejo
+  values:
+    # Forgejo 15 LTS (supported until July 2027). The chart appends "-rootless": 15.0.14-rootless.
+    image:
+      tag: "15.0.14"
+      rootless: true
+
+    # Forgejo is not HA: one replica, and the chart already uses the Recreate strategy (two pods must
+    # never open the same SQLite database).
+    replicaCount: 1
+
+    persistence:
+      enabled: true
+      create: false # our static PV/PVC (pv.yaml, pvc.yaml)
+      claimName: forgejo-data
+
+    podSecurityContext:
+      fsGroup: 1000
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    containerSecurityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+
+    ingress:
+      enabled: false # our own Ingress (ingress.yaml)
+
+    gitea:
+      # Machine account, created by the chart with the password of our Secret (keys username/password).
+      # People never use it: internal sign-in is disabled below. It is used by the bootstrap CronJob
+      # through the API and kept for emergencies (CLI). keepUpdated: the password follows the Secret.
+      admin:
+        existingSecret: forgejo-admin
+        email: forgejo-admin@${BASE_DOMAIN}
+        passwordMode: keepUpdated
+
+      # Login of people: delegated to Ory (Hydra as OpenID Connect provider). The client is declared
+      # in access/clients/forgejo.yaml; this Secret holds the same credentials (keys key/secret).
+      # Callback: https://git.<domain>/user/oauth2/ory/callback ("ory" is the name below).
+      oauth:
+        - name: ory
+          provider: openidConnect
+          existingSecret: forgejo-oauth
+          autoDiscoverUrl: https://oauth.${BASE_DOMAIN}/.well-known/openid-configuration
+
+      # app.ini, one YAML block per section (keys in caps).
+      config:
+        server:
+          DOMAIN: git.${BASE_DOMAIN}
+          ROOT_URL: https://git.${BASE_DOMAIN}/
+          # No SSH (Git over HTTPS with tokens). The rootless image would start its SSH server.
+          DISABLE_SSH: true
+          START_SSH_SERVER: false
+          OFFLINE_MODE: true # no external avatars or CDNs
+
+        database:
+          DB_TYPE: sqlite3 # /data/gitea/gitea.db, on the static PV
+
+        session:
+          PROVIDER: db # the chart default (memory) logs everyone out on every restart
+
+        service:
+          # Accounts are only created from Ory (first OIDC login), never with a local form.
+          DISABLE_REGISTRATION: false
+          ALLOW_ONLY_EXTERNAL_REGISTRATION: true
+          SHOW_REGISTRATION_BUTTON: false
+          ENABLE_INTERNAL_SIGNIN: false
+          # Anyone with an Ory identity gets an account, but restricted: they only see what they are
+          # explicitly given. Privileged users are declared in bootstrap/settings.json.
+          DEFAULT_USER_IS_RESTRICTED: true
+          REQUIRE_SIGNIN_VIEW: false # public repositories are readable anonymously (Flux reads them)
+
+        oauth2_client:
+          ENABLE_AUTO_REGISTRATION: true
+          USERNAME: preferred_username # the identity UI puts traits.username in this claim
+          OPENID_CONNECT_SCOPES: email profile # "openid" is always added
+          # Never link an Ory login to an existing local account (the only one is forgejo-admin).
+          ACCOUNT_LINKING: disabled
+
+        openid:
+          # Legacy OpenID 2.0 sign-in, unrelated to OpenID Connect
+          ENABLE_OPENID_SIGNIN: false
+          ENABLE_OPENID_SIGNUP: false
+
+        repository:
+          DEFAULT_BRANCH: main
+          MAX_CREATION_LIMIT: 0 # new accounts cannot create repositories (privileged users: -1)
+
+        admin:
+          DISABLE_REGULAR_ORG_CREATION: true # only admins create organizations
+
+        mailer:
+          ENABLED: false
+
+        actions:
+          ENABLED: false # Forgejo Actions arrive with the runner (roadmap, phase 3)
+
+        cron.update_checker:
+          ENABLED: false # no calls home: self-contained

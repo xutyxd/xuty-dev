@@ -1,0 +1,11 @@
+# Official Forgejo chart, published as an OCI artifact. Its version numbers do NOT follow Forgejo's:
+# chart 17.x deploys Forgejo 15 LTS by default (we pin the image anyway, see helmrelease.yaml).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: forgejo
+  namespace: forgejo
+spec:
+  type: oci
+  interval: 1h
+  url: oci://code.forgejo.org/forgejo-helm

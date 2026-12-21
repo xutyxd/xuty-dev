@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Flux itself: its controllers (flux install --export) and its Git source + root Kustomization.
+resources:
+  - gotk-components.yaml
+  - gotk-sync.yaml

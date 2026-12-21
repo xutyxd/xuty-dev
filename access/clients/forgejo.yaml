@@ -1,0 +1,27 @@
+# Hydra client of Forgejo: people log in to git.<domain> with Ory (authorization code flow).
+# hydra-maester creates it in Hydra with the CLIENT_ID/CLIENT_SECRET of the Secret secretName
+# (SOPS, secrets/identity/hydra-client-forgejo.yaml): a stable, known client_id ("forgejo") instead
+# of a generated UUID. Forgejo reads the same credentials from secrets/forgejo/forgejo-oauth.yaml.
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: forgejo
+  namespace: identity
+spec:
+  clientName: Forgejo
+  grantTypes:
+    - authorization_code
+    - refresh_token
+  responseTypes:
+    - code
+  scope: openid offline_access email profile
+  # "ory" is the name of the authentication source in Forgejo (infrastructure/forgejo/helmrelease.yaml)
+  redirectUris:
+    - https://git.${BASE_DOMAIN}/user/oauth2/ory/callback
+  postLogoutRedirectUris:
+    - https://git.${BASE_DOMAIN}/
+  tokenEndpointAuthMethod: client_secret_basic
+  # First-party application: the identity UI does not ask the user to grant consent.
+  skipConsent: true
+  skipLogoutConsent: true
+  secretName: hydra-client-forgejo

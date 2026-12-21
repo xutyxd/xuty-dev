@@ -3,5 +3,8 @@ kind: Kustomization
 
 resources:
   - cloudflared
+  - forgejo
   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
   - ../secrets/cloudflared/cloudflared-credentials.yaml # tunnel token
+  - ../secrets/forgejo/forgejo-admin.yaml               # machine account (username, password)
+  - ../secrets/forgejo/forgejo-oauth.yaml               # Hydra client of Forgejo (key, secret)

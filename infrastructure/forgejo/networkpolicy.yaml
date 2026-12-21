@@ -1,0 +1,35 @@
+# Who can reach Forgejo (HTTP 3000). The SSH port of the pod is never allowed: SSH is disabled.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: forgejo
+  namespace: forgejo
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo
+      app.kubernetes.io/instance: forgejo
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        # Traefik: git.<domain> from the Cloudflare Tunnel
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        # Flux reads its Git source through the internal Service (no Cloudflare, no token: public repo)
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: flux-system
+          podSelector:
+            matchLabels:
+              app: source-controller
+        # The bootstrap CronJob of this namespace (API calls)
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: forgejo-bootstrap
+      ports:
+        - protocol: TCP
+          port: 3000

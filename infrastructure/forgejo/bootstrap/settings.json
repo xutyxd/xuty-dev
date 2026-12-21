@@ -1,0 +1,17 @@
+{
+  "org": {
+    "name": "xuty-lab",
+    "full_name": "xuty lab",
+    "visibility": "public"
+  },
+  "repos": [
+    {
+      "name": "xuty-dev",
+      "seed": "https://github.com/xutyxd/xuty-dev.git",
+      "private": false
+    }
+  ],
+  "privileged_users": [
+    "xuty"
+  ]
+}

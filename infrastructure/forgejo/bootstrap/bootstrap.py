@@ -1,0 +1,142 @@
+"""Converge Forgejo to settings.json through its API. Idempotent: safe to run again and again.
+
+1. The organization exists, with the declared name and visibility.
+2. Every repository exists. A missing one is seeded once by migrating it from its "seed" URL (a
+   plain copy, not a mirror): this is how a clean install gets its repositories back.
+3. Every privileged user that already has an account (created on their first Ory login) is an
+   administrator, unrestricted, can create repositories and is an owner of the organization. A user
+   who never logged in is skipped and picked up by a later run.
+
+Runs as the forgejo-admin machine account (HTTP Basic auth). Standard library only.
+"""
+
+import base64
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+BASE = os.environ["FORGEJO_URL"].rstrip("/")
+API = BASE + "/api/v1"
+AUTH = "Basic " + base64.b64encode(
+    (os.environ["FORGEJO_USERNAME"] + ":" + os.environ["FORGEJO_PASSWORD"]).encode()
+).decode()
+
+with open(os.environ.get("SETTINGS", "/config/settings.json")) as f:
+    SETTINGS = json.load(f)
+
+
+def call(method, path, body=None, ok=(200, 201, 204), absent=(404,)):
+    """Call the API. Returns (status, json) for expected statuses, raises otherwise."""
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(API + path, data=data, method=method)
+    req.add_header("Authorization", AUTH)
+    req.add_header("Accept", "application/json")
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            raw = resp.read()
+            return resp.status, (json.loads(raw) if raw else None)
+    except urllib.error.HTTPError as err:
+        if err.code in absent:
+            return err.code, None
+        detail = err.read().decode(errors="replace")[:500]
+        raise RuntimeError(f"{method} {path} -> {err.code}: {detail}") from None
+
+
+def wait_until_healthy():
+    # Also covers the first seconds of a new pod, when the NetworkPolicy controller may still block it.
+    last = None
+    for _ in range(60):
+        try:
+            with urllib.request.urlopen(BASE + "/api/healthz", timeout=5) as resp:
+                if resp.status == 200:
+                    return
+        except Exception as err:  # noqa: BLE001 - any failure means "not yet"
+            last = err
+        time.sleep(5)
+    raise RuntimeError(f"Forgejo is not healthy: {last}")
+
+
+def ensure_org():
+    org = SETTINGS["org"]
+    status, _ = call("GET", f"/orgs/{org['name']}")
+    if status == 404:
+        call("POST", "/orgs", {
+            "username": org["name"],
+            "full_name": org["full_name"],
+            "visibility": org["visibility"],
+        })
+        print(f"org {org['name']}: created")
+    else:
+        call("PATCH", f"/orgs/{org['name']}", {
+            "full_name": org["full_name"],
+            "visibility": org["visibility"],
+        })
+        print(f"org {org['name']}: up to date")
+
+
+def ensure_repos():
+    owner = SETTINGS["org"]["name"]
+    for repo in SETTINGS["repos"]:
+        status, _ = call("GET", f"/repos/{owner}/{repo['name']}")
+        if status == 404:
+            call("POST", "/repos/migrate", {
+                "clone_addr": repo["seed"],
+                "repo_owner": owner,
+                "repo_name": repo["name"],
+                "private": repo["private"],
+                "mirror": False,
+                "service": "git",
+            })
+            print(f"repo {owner}/{repo['name']}: seeded from {repo['seed']}")
+        else:
+            call("PATCH", f"/repos/{owner}/{repo['name']}", {"private": repo["private"]})
+            print(f"repo {owner}/{repo['name']}: up to date")
+
+
+def owners_team_id():
+    org = SETTINGS["org"]["name"]
+    _, teams = call("GET", f"/orgs/{org}/teams")
+    for team in teams:
+        if team["name"] == "Owners":
+            return team["id"]
+    raise RuntimeError(f"org {org} has no Owners team")
+
+
+def ensure_privileged_users():
+    team = owners_team_id()
+    for username in SETTINGS["privileged_users"]:
+        status, user = call("GET", f"/users/{username}")
+        if status == 404:
+            print(f"user {username}: no account yet (first Ory login pending), skipped")
+            continue
+        edit = {
+            "admin": True,
+            "restricted": False,
+            "max_repo_creation": -1,
+            # The edit endpoint wants the authentication source of the account back unchanged.
+            "login_name": user.get("login_name") or username,
+            "source_id": user.get("source_id", 0),
+        }
+        call("PATCH", f"/admin/users/{username}", edit)
+        call("PUT", f"/teams/{team}/members/{username}")
+        print(f"user {username}: admin, unrestricted, owner of {SETTINGS['org']['name']}")
+
+
+def main():
+    wait_until_healthy()
+    ensure_org()
+    ensure_repos()
+    ensure_privileged_users()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except RuntimeError as err:
+        print(f"ERROR: {err}", file=sys.stderr)
+        sys.exit(1)

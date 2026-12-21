@@ -1,0 +1,68 @@
+# Keeps Forgejo converged to settings.json (organization, repositories, privileged users).
+# A CronJob, not a one-shot Job: a privileged user only gets an account on their first Ory login,
+# whenever that happens, and the next run applies their privileges. To run it now:
+#   kubectl -n forgejo create job --from=cronjob/forgejo-bootstrap forgejo-bootstrap-manual
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: forgejo-bootstrap
+  namespace: forgejo
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: forgejo-bootstrap # allowed by networkpolicy.yaml
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: bootstrap
+              image: python:3.14.9-alpine3.24
+              command: ["python", "-I", "/config/bootstrap.py"]
+              env:
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+                - name: FORGEJO_URL
+                  value: http://forgejo-http.forgejo.svc.cluster.local:3000
+                - name: FORGEJO_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: forgejo-admin
+                      key: username
+                - name: FORGEJO_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: forgejo-admin
+                      key: password
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+          volumes:
+            - name: config
+              configMap:
+                name: forgejo-bootstrap # kustomize appends the content hash and rewrites this name
