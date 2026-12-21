@@ -1,12 +1,14 @@
 # k3s server configuration. Copy it to /etc/rancher/k3s/config.yaml BEFORE installing k3s
 # (see README, "Install k3s"). Every key is the long form of a `k3s server` flag.
 #
-# k3s version: pinned at install time with INSTALL_K3S_VERSION (see README). Do not use an older
-# version than v1.37.4+k3s1 on Ubuntu 26.04: older runc/containerd builds are hit by AppArmor denying
-# signals between processes of the same container (Postgres crash-loops in recovery, node-exporter
-# restarts thousands of times).
+# k3s version: pinned at install time with INSTALL_K3S_VERSION (see README). On Ubuntu 26.04 use
+# v1.37.4+k3s1 or newer: its containerd AppArmor profile allows signals between processes labelled
+# "cri-containerd.apparmor.d//&unconfined", which older profiles deny (Postgres cannot stop or
+# checkpoint). After replacing an older k3s, reboot: the old profile stays loaded in the kernel and
+# containerd does not replace it (see README, "Install k3s").
 
 # Only root can read the kubeconfig. The README copies it to ~/.kube/config for the admin user.
+# This file itself holds no secret: install it world-readable (0644), the bundled kubectl reads it.
 write-kubeconfig-mode: "0600"
 
 disable:

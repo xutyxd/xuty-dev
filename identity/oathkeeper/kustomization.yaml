@@ -2,6 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: identity
 resources:
+  - rules-configmap.yaml # empty rules until the maester takes over
   - helmrelease.yaml
   - networkpolicy.yaml
 # Access rules (kind: Rule) do NOT live here: their CRD is installed by this HelmRelease, so applying

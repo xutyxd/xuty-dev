@@ -1,0 +1,14 @@
+# Access rules read by Oathkeeper (file:///etc/rules/access-rules.json). oathkeeper-maester rewrites
+# this ConfigMap from the Rule resources, but it only creates it once at least one Rule exists, and
+# the Oathkeeper pod cannot start without it (FailedMount). Flux therefore creates it empty, ONLY if it
+# does not exist yet (IfNotPresent): from then on the maester owns its content and Flux never
+# overwrites it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: oathkeeper-rules # --rulesConfigmapName of the maester
+  namespace: identity
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+data:
+  access-rules.json: "[]"

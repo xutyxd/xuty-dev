@@ -95,7 +95,7 @@ the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`.
 | Component | Version | Purpose |
 | --- | --- | --- |
 | k3s | v1.37.4+k3s1 | Lightweight Kubernetes. Bundles Traefik, CoreDNS, containerd, flannel. |
-| Flux CD | v2.9.2 | GitOps controllers. |
+| Flux CD | v2.10.2 | GitOps controllers. |
 | SOPS + age | sops 3.13 | Secrets encrypted in Git, decrypted by Flux in the cluster. |
 | Traefik | bundled with k3s | Ingress controller (entrypoint `web`, HTTP: Cloudflare terminates TLS). |
 | cloudflared | 2026.12.2 | Cloudflare Tunnel client. |
@@ -146,12 +146,22 @@ mkdir -p ~/.kube
 sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
 sudo chown "$USER:$USER" ~/.kube/config
 chmod 600 ~/.kube/config
+
+# The kubectl bundled with k3s reads /etc/rancher/k3s/k3s.yaml (root only) unless KUBECONFIG is set
+echo 'export KUBECONFIG=$HOME/.kube/config' >> ~/.bashrc
 ```
 
-> **Do not install a k3s older than v1.37.4+k3s1 on Ubuntu 26.04.** With older runc/containerd builds,
-> AppArmor denies signals between processes of the same container
-> (`apparmor="DENIED" operation="signal"` in `journalctl -k`): Postgres gets stuck in recovery
-> (`could not signal for checkpoint: Permission denied`) and node-exporter restarts endlessly.
+> **Ubuntu 26.04 and AppArmor: use k3s v1.37.4+k3s1 or newer, and reboot after replacing an older
+> k3s.** Since kernel 7.0.0-4x, with `kernel.apparmor_restrict_unprivileged_unconfined=1` (the
+> Ubuntu default), container processes run with the stacked label
+> `cri-containerd.apparmor.d//&unconfined`. Older containerd profiles only allow signals to the plain
+> label, so every signal inside a container is denied (`apparmor="DENIED" operation="signal"` in
+> `journalctl -k`): Postgres cannot stop or checkpoint, tini cannot forward signals. The containerd
+> v2.3.8 shipped with k3s v1.37.4 allows the stacked label.
+>
+> containerd does not load its profile when one with the same name is already loaded in the kernel,
+> and `k3s-uninstall.sh` does not unload it. After replacing an older k3s, reboot the node so the new
+> profile is the one loaded. Check with `sudo journalctl -k -b | grep -c 'operation="signal"'` (0).
 
 ### 3. Install the tools
 
