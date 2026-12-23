@@ -361,7 +361,10 @@ In the meantime, push with a token of the machine account, scoped to repositorie
 is still you; the token only authenticates the push):
 
 ```bash
-# Locally, with age.key: create the token (its value is shown once) and keep it in your credential store
+# Locally, from the root of the repository. sops does not look for age.key in the current folder.
+export SOPS_AGE_KEY_FILE="$PWD/age.key"
+# The token is the "sha1" field of the answer, shown only once: keep it in your password manager.
+# When git asks for credentials: user forgejo-admin, password the token.
 PASSWORD="$(sops -d --extract '["data"]["password"]' secrets/forgejo/forgejo-admin.yaml | base64 -d)"
 curl -s -u "forgejo-admin:$PASSWORD" -H 'Content-Type: application/json' \
   -d '{"name":"push-until-identity-ui","scopes":["write:repository"]}' \
