@@ -12,4 +12,4 @@ resources:
 images:
   - name: bia
     newName: registry.${BASE_DOMAIN}/bia
-    newTag: 1.3.0 # {"$imagepolicy": "flux-system:bia:tag"}
+    newTag: 1.3.1 # {"$imagepolicy": "flux-system:bia:tag"}
