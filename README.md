@@ -429,6 +429,11 @@ kubectl -n forgejo logs job/$(kubectl -n forgejo get jobs -o name | tail -1 | cu
   on rename, ignoring case). It matters: administrators are declared by username.
 - **Administrators of Bia** are declared in `identity/bia/admins/admins.json`. A CronJob (every 10
   minutes) writes them to Keto, and removes any direct member of the role that is not in the list.
+- **Emails** live in `identity/kratos/courier`: one file per email with what it says, in Spanish and English, and
+  three layouts for how it looks (subject, plain text, HTML), with the colors of
+  [Shell 84](https://github.com/xutyxd/shell-84). They use the language of the screens: Bia starts each flow with
+  `?lang=`. Kratos writes them while it answers the request, so a mistake in a template breaks that flow: try the
+  change in a local Kratos before pushing it.
 - **Protecting a service with Ory** (no auth in the service itself): Traefik asks Oathkeeper's Decision
   API (ForwardAuth) on every request. Hydra answers *who are you* (one OAuth2 client per actor,
   declared as an `OAuth2Client`), Keto answers *what can you do*. Oathkeeper's proxy (4455) is not used:
@@ -729,7 +734,8 @@ is lost.
 ### Alerts
 
 They arrive at `alerts@<domain>` (`observability/alerts/alertmanager.yml`): one email when something fails, a
-reminder every 24 hours and another email when it is solved. The rules are in `observability/alerts/rules.yml`:
+reminder every 24 hours and another email when it is solved. The rules are in `observability/alerts/rules.yml`
+and the look of the emails, the same as the ones of Kratos, in `email.tmpl`:
 
 | About | When |
 | --- | --- |

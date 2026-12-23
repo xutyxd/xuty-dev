@@ -10,17 +10,90 @@ Since {{ .StartsAt.Format "2006-01-02 15:04 MST" }}{{ else }}From {{ .StartsAt.F
 {{ end }}Dashboards: {{ .ExternalURL }}
 {{- end }}
 
+{{/* Same look as the emails of Kratos (identity/kratos/courier/layout.html.gotmpl): colors of Shell 84, tables, and
+     the dark theme in <style>. Coral: critical. Amber: warning. Mint: solved. */}}
 {{ define "homelab.html" -}}
-<div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;color:#191919">
-{{ range .Alerts }}
-<div style="border-left:4px solid {{ if ne .Status "firing" }}#0aac23{{ else if eq .Labels.severity "critical" }}#dc3c3d{{ else }}#fbb315{{ end }};padding:4px 0 4px 16px;margin:24px 0">
-  <div style="font-size:12px;color:#666">{{ if eq .Status "firing" }}ALERT{{ else }}SOLVED{{ end }} &middot; {{ .Labels.alertname }}</div>
-  <div style="font-size:18px;font-weight:600;margin:4px 0">{{ .Annotations.summary }}</div>
-  {{ if eq .Status "firing" }}<div style="font-size:14px;margin:8px 0">{{ .Annotations.description }}</div>
-  <div style="font-size:12px;color:#666">Since {{ .StartsAt.Format "2006-01-02 15:04 MST" }}</div>
-  {{ else }}<div style="font-size:12px;color:#666">From {{ .StartsAt.Format "2006-01-02 15:04 MST" }} to {{ .EndsAt.Format "2006-01-02 15:04 MST" }}</div>{{ end }}
-</div>
-{{ end }}
-<a href="{{ .ExternalURL }}" style="font-size:14px;color:#257de0">Open the dashboards</a>
-</div>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{ template "homelab.subject" . }}</title>
+<style>
+  :root { color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) {
+    .page { background: #1e1d1a !important; }
+    .deck { background: #262420 !important; border-color: #46423a !important; border-bottom-color: #0d0c0a !important; }
+    .well { background: #161513 !important; border-color: #46423a !important; }
+    .text { color: #eae4d7 !important; }
+    .soft, .soft a { color: #a8a092 !important; }
+    .coral { background: #3b241e !important; color: #f6e3dc !important; }
+    .amber { background: #362c19 !important; color: #f5ecd6 !important; }
+    .mint { background: #213830 !important; color: #b9ded1 !important; }
+    .key { background: #6fa894 !important; border-color: #6fa894 !important; border-bottom-color: #0d0c0a !important; color: #10241d !important; }
+  }
+  @media (max-width: 480px) {
+    .pad { padding-left: 20px !important; padding-right: 20px !important; }
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#f3efe6;">
+<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3efe6;">
+<tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+
+  <tr><td style="padding:0 4px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td width="36"><img src="https://auth.${BASE_DOMAIN}/apple-touch-icon.png" width="36" height="36" alt="" style="display:block;border-radius:8px;"></td>
+      <td class="text" style="padding-left:10px;font:400 20px/26px Alata,'PT Sans','Trebuchet MS',Arial,sans-serif;color:#23211c;">Homelab</td>
+      <td class="soft" align="right" style="font:600 12px/16px 'Source Code Pro',Menlo,Consolas,monospace;letter-spacing:0.8px;color:#5a554c;">SYS.07 // {{ if eq .Status "firing" }}ALERT{{ else }}SOLVED{{ end }}</td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td class="deck" style="background:#f8f5ee;border:1px solid #c8c0b0;border-bottom:3px solid #c8c0b0;border-radius:10px;overflow:hidden;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td width="25%" height="6" style="background:#7d74a8;font-size:0;line-height:0;border-top-left-radius:9px;">&nbsp;</td>
+      <td width="25%" height="6" style="background:#c97a63;font-size:0;line-height:0;">&nbsp;</td>
+      <td width="25%" height="6" style="background:#b8924a;font-size:0;line-height:0;">&nbsp;</td>
+      <td width="25%" height="6" style="background:#6fa894;font-size:0;line-height:0;border-top-right-radius:9px;">&nbsp;</td>
+    </tr></table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr><td height="8" style="font-size:0;line-height:0;">&nbsp;</td></tr>
+      {{- range .Alerts }}
+      <tr><td class="pad" style="padding:16px 32px 0;">
+        <table class="well" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eae4d7;border:1px solid #c8c0b0;border-radius:6px;">
+          {{- if ne .Status "firing" }}
+          <tr><td class="mint" style="padding:7px 16px;background:#dceee7;border-bottom:1px solid #6fa894;border-radius:5px 5px 0 0;font:600 12px/16px 'Source Code Pro',Menlo,Consolas,monospace;letter-spacing:0.8px;color:#1b4336;">SOLVED &middot; {{ .Labels.alertname }}</td></tr>
+          {{- else if eq .Labels.severity "critical" }}
+          <tr><td class="coral" style="padding:7px 16px;background:#f6e3dc;border-bottom:1px solid #c97a63;border-radius:5px 5px 0 0;font:600 12px/16px 'Source Code Pro',Menlo,Consolas,monospace;letter-spacing:0.8px;color:#6b2a1b;">CRITICAL &middot; {{ .Labels.alertname }}</td></tr>
+          {{- else }}
+          <tr><td class="amber" style="padding:7px 16px;background:#f5ecd6;border-bottom:1px solid #b8924a;border-radius:5px 5px 0 0;font:600 12px/16px 'Source Code Pro',Menlo,Consolas,monospace;letter-spacing:0.8px;color:#4d3911;">WARNING &middot; {{ .Labels.alertname }}</td></tr>
+          {{- end }}
+          <tr><td class="text" style="padding:14px 16px 0;font:400 18px/24px Alata,'PT Sans','Trebuchet MS',Arial,sans-serif;color:#23211c;">{{ .Annotations.summary }}</td></tr>
+          {{- if eq .Status "firing" }}
+          <tr><td class="text" style="padding:8px 16px 0;font:400 14px/21px 'PT Sans','Segoe UI',Helvetica,Arial,sans-serif;color:#23211c;">{{ .Annotations.description }}</td></tr>
+          <tr><td class="soft" style="padding:10px 16px 14px;font:500 12px/18px 'Source Code Pro',Menlo,Consolas,monospace;color:#5a554c;">Since {{ .StartsAt.Format "2006-01-02 15:04 MST" }}</td></tr>
+          {{- else }}
+          <tr><td class="soft" style="padding:10px 16px 14px;font:500 12px/18px 'Source Code Pro',Menlo,Consolas,monospace;color:#5a554c;">From {{ .StartsAt.Format "2006-01-02 15:04" }} to {{ .EndsAt.Format "2006-01-02 15:04 MST" }}</td></tr>
+          {{- end }}
+        </table>
+      </td></tr>
+      {{- end }}
+      <tr><td class="pad" align="center" style="padding:24px 32px 28px;">
+        <a class="key" href="{{ .ExternalURL }}" style="display:block;padding:10px 24px;background:#2f6857;border:1px solid #2f6857;border-bottom:3px solid #1b4336;border-radius:4px;font:700 15px/22px 'PT Sans','Segoe UI',Helvetica,Arial,sans-serif;color:#ffffff;text-decoration:none;">Open the dashboards</a>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td class="soft" align="center" style="padding:16px 4px 0;font:500 12px/18px 'Source Code Pro',Menlo,Consolas,monospace;color:#5a554c;">
+    HOMELAB // <a href="https://${BASE_DOMAIN}" style="color:#5a554c;">${BASE_DOMAIN}</a>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>
 {{- end }}

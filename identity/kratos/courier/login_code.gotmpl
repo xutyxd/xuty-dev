@@ -1,0 +1,15 @@
+{{- /*
+  What one email says; layout.*.gotmpl decide how it looks. Read three times: as the subject, the text and the HTML.
+  Language: Bia starts every flow with ?lang=, and Kratos keeps that address. Without it, Spanish, like in Bia.
+*/ -}}
+{{- $en := regexMatch "[?&]lang=en(&|$)" .RequestURL -}}
+{{- template "email" dict
+  "lang"    (ternary "en" "es" $en)
+  "system"  "SYS.01 // AUTH"
+  "tone"    "mint"
+  "subject" (ternary "is your ${BASE_DOMAIN} sign-in code" "es tu código para entrar en ${BASE_DOMAIN}" $en)
+  "title"   (ternary "Sign in" "Iniciar sesión" $en)
+  "text"    (ternary "Enter this code to sign in to your ${BASE_DOMAIN} account." "Introduce este código para entrar en tu cuenta de ${BASE_DOMAIN}." $en)
+  "code"    .LoginCode
+  "minutes" .ExpiresInMinutes
+-}}

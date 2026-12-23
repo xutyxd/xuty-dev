@@ -135,23 +135,61 @@ spec:
               url: file:///etc/kratos/identity/identity.schema.json
 
         courier:
+          template_override_path: /etc/kratos/courier # see extraVolumes
           smtp:
             connection_uri: "" # the real URI comes from COURIER_SMTP_CONNECTION_URI (see extraEnv)
             from_address: no-reply@${BASE_DOMAIN}
+            from_name: Bia
 
         # Kratos <-> Hydra: Kratos accepts Hydra login challenges through Hydra's admin API.
         oauth2_provider:
           url: http://hydra-admin.identity.svc.cluster.local:4445
 
-    # extraEnv is also inherited by the courier StatefulSet (it needs the DSN and the SMTP URI too).
+    # extraEnv and extraVolumes are also inherited by the courier StatefulSet: it needs the DSN and the SMTP URI too,
+    # and it is the one that writes the HTML of the emails.
     deployment:
       extraVolumes:
         - name: identity-schema
           configMap:
             name: kratos-identity-schema
+        # Kratos wants a folder per email, and for each part (subject, text, HTML) it reads together every file whose
+        # name starts the same: the email and its layout. "email.body*" also catches the plaintext files, and the
+        # last layout wins: that is why the HTML one is called "web", after "plaintext".
+        # An email that is not here keeps the text that Kratos brings.
+        - name: courier-templates
+          configMap:
+            name: kratos-courier-templates # kustomize appends the content hash (kustomizeconfig.yaml)
+            items:
+              - { key: login_code.gotmpl, path: login_code/valid/email.subject.gotmpl }
+              - { key: layout.subject.gotmpl, path: login_code/valid/email.subject.layout.gotmpl }
+              - { key: login_code.gotmpl, path: login_code/valid/email.body.plaintext.gotmpl }
+              - { key: layout.text.gotmpl, path: login_code/valid/email.body.plaintext.layout.gotmpl }
+              - { key: login_code.gotmpl, path: login_code/valid/email.body.gotmpl }
+              - { key: layout.html.gotmpl, path: login_code/valid/email.body.web.gotmpl }
+              - { key: registration_code.gotmpl, path: registration_code/valid/email.subject.gotmpl }
+              - { key: layout.subject.gotmpl, path: registration_code/valid/email.subject.layout.gotmpl }
+              - { key: registration_code.gotmpl, path: registration_code/valid/email.body.plaintext.gotmpl }
+              - { key: layout.text.gotmpl, path: registration_code/valid/email.body.plaintext.layout.gotmpl }
+              - { key: registration_code.gotmpl, path: registration_code/valid/email.body.gotmpl }
+              - { key: layout.html.gotmpl, path: registration_code/valid/email.body.web.gotmpl }
+              - { key: recovery_code.gotmpl, path: recovery_code/valid/email.subject.gotmpl }
+              - { key: layout.subject.gotmpl, path: recovery_code/valid/email.subject.layout.gotmpl }
+              - { key: recovery_code.gotmpl, path: recovery_code/valid/email.body.plaintext.gotmpl }
+              - { key: layout.text.gotmpl, path: recovery_code/valid/email.body.plaintext.layout.gotmpl }
+              - { key: recovery_code.gotmpl, path: recovery_code/valid/email.body.gotmpl }
+              - { key: layout.html.gotmpl, path: recovery_code/valid/email.body.web.gotmpl }
+              - { key: verification_code.gotmpl, path: verification_code/valid/email.subject.gotmpl }
+              - { key: layout.subject.gotmpl, path: verification_code/valid/email.subject.layout.gotmpl }
+              - { key: verification_code.gotmpl, path: verification_code/valid/email.body.plaintext.gotmpl }
+              - { key: layout.text.gotmpl, path: verification_code/valid/email.body.plaintext.layout.gotmpl }
+              - { key: verification_code.gotmpl, path: verification_code/valid/email.body.gotmpl }
+              - { key: layout.html.gotmpl, path: verification_code/valid/email.body.web.gotmpl }
       extraVolumeMounts:
         - name: identity-schema
           mountPath: /etc/kratos/identity
+          readOnly: true
+        - name: courier-templates
+          mountPath: /etc/kratos/courier
           readOnly: true
       extraEnv:
         - name: DSN

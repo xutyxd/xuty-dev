@@ -1,0 +1,7 @@
+# kustomize only knows where Deployments and the like name a ConfigMap. This adds the values of our HelmRelease.
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - kind: HelmRelease
+        path: spec/values/deployment/extraVolumes/configMap/name

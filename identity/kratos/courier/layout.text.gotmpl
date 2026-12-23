@@ -1,0 +1,20 @@
+{{- /* For the programs that do not show HTML */ -}}
+{{ define "email" -}}
+{{- $en := eq .lang "en" -}}
+{{ .title }}
+
+{{ .text }}
+
+    {{ .code }}
+
+{{ if $en }}Valid for {{ .minutes }} minutes.{{ else }}Válido durante {{ .minutes }} minutos.{{ end }}
+{{- if .url }}
+
+{{ .button }}: {{ .url }}
+{{- end }}
+
+{{ if $en }}If you did not ask for it, ignore this email: without the code nobody can do anything. Never share it.{{ else }}Si no lo has pedido tú, ignora este correo: sin el código nadie puede hacer nada. No lo compartas nunca.{{ end }}
+
+--
+Bia // ${BASE_DOMAIN}
+{{- end }}

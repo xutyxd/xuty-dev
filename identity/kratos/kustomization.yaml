@@ -7,11 +7,23 @@ resources:
   - ingress-public.yaml
   - networkpolicy.yaml
 
-# The identity schema lives in Git and is mounted into the Kratos pod.
 configMapGenerator:
+  # The identity schema lives in Git and is mounted into the Kratos pod.
   - name: kratos-identity-schema
     files:
       - identity.schema.json
+    options:
+      disableNameSuffixHash: true # stable name, referenced from the HelmRelease values
+  # The emails. Kratos reads them once, so this one does carry the hash of its content: a change restarts it.
+  - name: kratos-courier-templates
+    files:
+      - courier/login_code.gotmpl
+      - courier/registration_code.gotmpl
+      - courier/recovery_code.gotmpl
+      - courier/verification_code.gotmpl
+      - courier/layout.subject.gotmpl
+      - courier/layout.text.gotmpl
+      - courier/layout.html.gotmpl
 
-generatorOptions:
-  disableNameSuffixHash: true # stable name, referenced from the HelmRelease values
+configurations:
+  - kustomizeconfig.yaml # writes that name, with its hash, in the HelmRelease values
