@@ -11,6 +11,7 @@ metadata:
   name: xuty-dev
   namespace: flux-system
 spec:
+  suspend: true # no image yet: the repository xuty.dev is being redesigned
   image: registry.${BASE_DOMAIN}/xuty.dev
   interval: 1m
   insecure: true
@@ -23,6 +24,7 @@ metadata:
   name: xuty-dev
   namespace: flux-system
 spec:
+  suspend: true
   imageRepositoryRef:
     name: xuty-dev
   policy:

@@ -8,6 +8,7 @@
    SECRETS/actions/<repository>/.
 4. Every repository with a "mirror" URL has a push mirror to it: Forgejo pushes each commit there.
    The mirror is a full copy: anything that only exists on the other side (tags included) is deleted.
+   With "mirror": null its push mirrors are removed, and the other side is left alone.
 5. Every privileged user that already has an account (created on their first Ory login) is an
    administrator, unrestricted, can create repositories and is an owner of the organization. A user
    who never logged in is skipped and picked up by a later run.
@@ -148,10 +149,14 @@ def ensure_repos():
 def ensure_push_mirrors():
     owner = SETTINGS["org"]["name"]
     for repo in SETTINGS["repos"]:
-        target = repo.get("mirror")
-        if not target:
-            continue
+        target = repo["mirror"]
         path = f"/repos/{owner}/{repo['name']}"
+        if not target:
+            _, mirrors = call("GET", f"{path}/push_mirrors", absent=())
+            for mirror in mirrors or []:
+                call("DELETE", f"{path}/push_mirrors/{mirror['remote_name']}")
+                print(f"mirror {mirror['remote_address']}: not declared, removed")
+            continue
         _, info = call("GET", path, absent=())
         if info["empty"]:
             # Mirroring an empty repository would delete everything on the other side.

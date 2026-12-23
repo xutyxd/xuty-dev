@@ -432,6 +432,7 @@ unset PASSWORD
 Forgejo pushes every commit to the `mirror` URL of each repository in `settings.json` (push mirror
 created by the bootstrap CronJob). Push only to Forgejo: the mirror overwrites whatever is on GitHub,
 and **deletes the branches and tags that Forgejo does not have**. Versions are always created in Forgejo.
+`"mirror": null` stops it and leaves GitHub as it is.
 
 The token is a GitHub fine-grained token with access to every mirrored repository, and the permissions
 *Contents: read and write* and *Workflows: read and write* (without the second one, GitHub rejects any
@@ -515,14 +516,17 @@ through a comment next to its tag, in the `kustomization.yaml` of the app:
 
 ```yaml
 images:
-  - name: app
-    newName: registry.${BASE_DOMAIN}/xuty.dev
-    newTag: 1.2.0 # {"$imagepolicy": "flux-system:xuty-dev:tag"}
+  - name: bia # the "image" of the Deployment
+    newName: registry.${BASE_DOMAIN}/bia
+    newTag: 1.2.0 # {"$imagepolicy": "flux-system:bia:tag"}
 ```
 
 Flux commits the new tag to `main`, so your clone falls behind: `git pull --rebase` before pushing. To go
 back to a previous version, revert the commit and narrow the `range` of the policy (for example
 `">=1.0.0 <1.3.0"`), or the next run updates it again.
+
+The website still runs from Docker Hub: its repository is being redesigned, so its mirror is off and its
+`ImageRepository` and `ImagePolicy` are suspended.
 
 ### Adding an image
 
@@ -535,9 +539,8 @@ back to a previous version, revert the commit and narrow the `range` of the poli
 
 ### After a clean install
 
-The registry starts empty. The website and Bia stay in `ImagePullBackOff` until their images are back; the
-rest does not depend on them. Bia first, because it is needed to sign in to Forgejo: copy the deployed
-version from Docker Hub.
+The registry starts empty: Bia stays in `ImagePullBackOff` until its image is back, and nobody can sign in.
+Nothing else depends on it. Copy the deployed version from Docker Hub:
 
 ```bash
 export SOPS_AGE_KEY_FILE="$PWD/age.key"
@@ -548,8 +551,8 @@ docker buildx imagetools create -t "registry.xuty.dev/bia:$VERSION" "xutyxd/bia:
 docker logout registry.xuty.dev
 ```
 
-Then sign in to Forgejo and run the workflow *Release* of `xuty.dev` by hand (Actions → Release → Run
-workflow): it builds the last version again.
+Any other image comes back from Forgejo: run the workflow of its repository by hand (Actions → Run
+workflow) and it builds the last version again.
 
 ### Space
 
@@ -575,7 +578,7 @@ Its image, if it is built here: [Adding an image](#adding-an-image).
 
 1. Create `apps/<app>/` with `namespace.yaml`, a `kustomization.yaml` that uses `../base` with
    `namePrefix: <app>-`, `labels` (`app: <app>`, `includeSelectors: true`), its image in `images`
-   (`name: app`), and a patch for the ingress host.
+   (`name: nginx`, the placeholder of the base), and a patch for the ingress host.
 2. Reference it in `apps/kustomization.yaml`.
 3. Commit: Flux deploys it.
 
