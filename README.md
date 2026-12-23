@@ -642,7 +642,8 @@ kubectl -n backup create job --from=cronjob/verify verify-manual   # the restore
 kubectl -n backup logs job/backup-manual -c restic                 # ends with the list of copies
 ```
 
-Those jobs stay there until they are deleted: `kubectl -n backup delete job backup-manual verify-manual`.
+The next run that ends well deletes them. To repeat one before that:
+`kubectl -n backup delete job backup-manual verify-manual`.
 
 ### Restore a backup
 

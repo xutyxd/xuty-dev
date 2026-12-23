@@ -19,6 +19,8 @@ tests:
       - { series: 'cloudflared_tunnel_ha_connections{pod="a"}', values: 0x2000 }
       - { series: 'cloudflared_tunnel_ha_connections{pod="b"}', values: 4x2000 }
       - { series: 'kube_pod_container_status_restarts_total{namespace="n", pod="p", container="c"}', values: 0x600 1x600 2x800 }
+      # It restarted long ago, and its metrics have just started to arrive
+      - { series: 'kube_pod_container_status_restarts_total{namespace="n", pod="old", container="c"}', values: _x1480 4x520 }
       - { series: 'kube_deployment_status_replicas_unavailable{namespace="n", deployment="d"}', values: 0x1000 1x10 0x990 }
       - { series: 'gotk_resource_info{customresource_kind="Kustomization", exported_namespace="flux-system", name="apps", ready="True"}', values: 1x2000 }
       - { series: 'gotk_resource_info{customresource_kind="ImagePolicy", exported_namespace="flux-system", name="x", ready="False", suspended="true"}', values: 1x2000 }

@@ -730,7 +730,7 @@
             "type": "prometheus",
             "uid": "metrics"
           },
-          "expr": "sum(increase(controller_runtime_reconcile_errors_total[$__range])) or vector(0)",
+          "expr": "sum(increase_prometheus(controller_runtime_reconcile_errors_total[$__range])) or vector(0)",
           "legendFormat": "__auto",
           "range": false,
           "instant": true

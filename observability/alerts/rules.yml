@@ -27,10 +27,12 @@ groups:
 
   - name: cluster
     rules:
-      # A container that starts and dies again and again, or that cannot even start (image, configuration)
+      # A container that starts and dies again and again, or that cannot even start (image, configuration).
+      # Not increase(): for VictoriaMetrics a counter starts at 0, so old restarts would count as new ones the
+      # first time it sees them.
       - alert: CrashLooping
         expr: |
-          sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[30m])) >= 3
+          sum by (namespace, pod, container) (increase_prometheus(kube_pod_container_status_restarts_total[30m])) >= 3
           or
           sum by (namespace, pod, container) (kube_pod_container_status_waiting_reason{
             reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError"}) > 0
