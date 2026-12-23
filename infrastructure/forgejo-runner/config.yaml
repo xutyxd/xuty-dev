@@ -1,0 +1,33 @@
+# https://forgejo.org/docs/latest/admin/actions/ (defaults: forgejo-runner generate-config)
+log:
+  level: info
+  job_level: info
+
+runner:
+  capacity: 2 # jobs at the same time
+  timeout: 1h
+  shutdown_timeout: 5m # within terminationGracePeriodSeconds of the Deployment
+  # runs-on: docker. Every job runs in a container of this image unless it sets its own "container"
+  labels:
+    - docker:docker://node:24.24.0-bookworm
+
+cache:
+  enabled: true
+  dir: /data/cache
+
+container:
+  # Jobs are plain containers: no privileges, no volumes of the runner and no access to its Docker daemon.
+  # Images are built in the shared BuildKit (infrastructure/buildkit).
+  privileged: false
+  valid_volumes: []
+  docker_host: "-"
+
+server:
+  connections:
+    forgejo:
+      url: http://forgejo-http.forgejo.svc.cluster.local:3000
+      # Offline registration: Forgejo registers this same token (sidecar "runner-registration" of its
+      # HelmRelease). The uuid is an identifier derived from the first 16 characters of the token, not a
+      # secret; the rest of the token is. How to generate both: README, "Generate the secrets".
+      uuid: 38306536-3164-3835-6237-653936373633
+      token_url: file:/etc/forgejo-runner-token/token

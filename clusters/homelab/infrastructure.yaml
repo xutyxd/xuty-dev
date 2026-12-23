@@ -1,4 +1,5 @@
-# Platform services that do not depend on Ory: the Cloudflare Tunnel today.
+# Platform services: the Cloudflare Tunnel, Forgejo and its runner, the registry, BuildKit and the image
+# automation of Flux. They start without Ory; the registry answers nothing until Oathkeeper is up.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -6,6 +7,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
+  retryInterval: 1m # an update of Flux may add the CRDs this layer uses a moment later
   path: ./infrastructure
   prune: true
   sourceRef:

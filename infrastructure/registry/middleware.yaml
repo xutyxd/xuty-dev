@@ -1,0 +1,15 @@
+# Traefik asks Oathkeeper's Decision API before every request, with the original headers and
+# X-Forwarded-Method/Proto/Host/Uri. On 2xx it forwards the ORIGINAL request to the registry; otherwise the
+# client gets Oathkeeper's answer (the 401 with WWW-Authenticate makes docker send its credentials). The
+# body (image layers) never goes through Oathkeeper. If Oathkeeper is down, nothing passes.
+#
+# trustForwardHeader stays false (default): Traefik does not believe the X-Forwarded-* of the client, who
+# could fake the method or the path.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: oathkeeper
+  namespace: registry
+spec:
+  forwardAuth:
+    address: http://oathkeeper-api.identity.svc.cluster.local:4456/decisions

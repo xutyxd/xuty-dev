@@ -1,11 +1,14 @@
 """Converge Forgejo to settings.json through its API. Idempotent: safe to run again and again.
 
 1. The organization exists, with the declared name and visibility.
-2. Every repository exists. A missing one is seeded once by migrating it from its "seed" URL (a
-   plain copy, not a mirror): this is how a clean install gets its repositories back.
-3. Every repository with a "mirror" URL has a push mirror to it: Forgejo pushes each commit there.
-   The mirror is a full copy, anything that only exists on the other side is overwritten.
-4. Every privileged user that already has an account (created on their first Ory login) is an
+2. Every machine user exists, restricted, with the password of SECRETS/users/<name>/password.
+3. Every repository exists. A missing one is seeded once by migrating it from its "seed" URL (a
+   plain copy, not a mirror): this is how a clean install gets its repositories back. Its Actions are
+   on or off, it has the declared collaborators, and one Actions secret per file of
+   SECRETS/actions/<repository>/.
+4. Every repository with a "mirror" URL has a push mirror to it: Forgejo pushes each commit there.
+   The mirror is a full copy: anything that only exists on the other side (tags included) is deleted.
+5. Every privileged user that already has an account (created on their first Ory login) is an
    administrator, unrestricted, can create repositories and is an owner of the organization. A user
    who never logged in is skipped and picked up by a later run.
 
@@ -15,6 +18,7 @@ Runs as the forgejo-admin machine account (HTTP Basic auth). Standard library on
 import base64
 import json
 import os
+import pathlib
 import sys
 import time
 import urllib.error
@@ -28,6 +32,8 @@ AUTH = "Basic " + base64.b64encode(
 
 with open(os.environ.get("SETTINGS", "/config/settings.json")) as f:
     SETTINGS = json.load(f)
+SECRETS = pathlib.Path(os.environ.get("SECRETS", "/secrets"))
+DOMAIN = os.environ["BASE_DOMAIN"]
 
 
 def call(method, path, body=None, ok=(200, 201, 204), absent=(404,)):
@@ -81,6 +87,35 @@ def ensure_org():
         print(f"org {org['name']}: up to date")
 
 
+def ensure_machine_users():
+    for username in SETTINGS["machine_users"]:
+        password = (SECRETS / "users" / username / "password").read_text().strip()
+        status, user = call("GET", f"/users/{username}")
+        if status == 404:
+            call("POST", "/admin/users", {
+                "username": username,
+                "email": f"{username}@{DOMAIN}",
+                "password": password,
+                "must_change_password": False,
+                "restricted": True,
+                "visibility": "limited",
+            })
+            print(f"machine user {username}: created")
+        elif user.get("source_id", 0) != 0:
+            # Somebody took the name with an Ory login before this ran: never give it any access.
+            raise RuntimeError(f"machine user {username} belongs to an external login, refusing to use it")
+        else:
+            call("PATCH", f"/admin/users/{username}", {
+                "login_name": username,
+                "source_id": 0,
+                "password": password,
+                "must_change_password": False,
+                "restricted": True,
+                "admin": False,
+            })
+            print(f"machine user {username}: up to date")
+
+
 def ensure_repos():
     owner = SETTINGS["org"]["name"]
     for repo in SETTINGS["repos"]:
@@ -96,8 +131,18 @@ def ensure_repos():
             })
             print(f"repo {owner}/{repo['name']}: seeded from {repo['seed']}")
         else:
-            call("PATCH", f"/repos/{owner}/{repo['name']}", {"private": repo["private"]})
-            print(f"repo {owner}/{repo['name']}: up to date")
+            print(f"repo {owner}/{repo['name']}: exists")
+        path = f"/repos/{owner}/{repo['name']}"
+        call("PATCH", path, {"private": repo["private"], "has_actions": repo["actions"]})
+        for username, permission in repo.get("collaborators", {}).items():
+            call("PUT", f"{path}/collaborators/{username}", {"permission": permission}, absent=())
+            print(f"repo {owner}/{repo['name']}: {username} can {permission}")
+        folder = SECRETS / "actions" / repo["name"]
+        # Kubernetes mounts a Secret with hidden "..data" entries next to its keys
+        for file in sorted(folder.iterdir()) if folder.is_dir() else []:
+            if not file.name.startswith("."):
+                call("PUT", f"{path}/actions/secrets/{file.name}", {"data": file.read_text()}, absent=())
+                print(f"repo {owner}/{repo['name']}: Actions secret {file.name} set")
 
 
 def ensure_push_mirrors():
@@ -169,6 +214,7 @@ def ensure_privileged_users():
 def main():
     wait_until_healthy()
     ensure_org()
+    ensure_machine_users()
     ensure_repos()
     ensure_privileged_users()
     ensure_push_mirrors()  # last: a GitHub problem must not block the rest

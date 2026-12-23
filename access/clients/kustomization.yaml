@@ -5,3 +5,4 @@ namespace: identity
 # One OAuth2Client per actor (an application, a pipeline...), shared by every service it uses.
 resources:
   - forgejo.yaml
+  - registry.yaml

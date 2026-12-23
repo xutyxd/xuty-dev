@@ -1,0 +1,54 @@
+# One ImageRepository (which tags exist) + ImagePolicy (which one to deploy) per image of ours.
+#
+# A deployed image points to its policy with a comment next to its tag, in the kustomization.yaml of the app
+# (README, "Images").
+# Only stable versions: a range without a prerelease part ignores 1.3.0-next.1.
+#
+# "insecure" = plain HTTP: inside the cluster registry.<domain> is Traefik (see infrastructure/coredns).
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: xuty-dev
+  namespace: flux-system
+spec:
+  image: registry.${BASE_DOMAIN}/xuty.dev
+  interval: 1m
+  insecure: true
+  secretRef:
+    name: registry-pull # Hydra client pull-flux: can read every repository
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: xuty-dev
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: xuty-dev
+  policy:
+    semver:
+      range: ">=1.0.0"
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: bia
+  namespace: flux-system
+spec:
+  image: registry.${BASE_DOMAIN}/bia
+  interval: 1m
+  insecure: true
+  secretRef:
+    name: registry-pull
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: bia
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: bia
+  policy:
+    semver:
+      range: ">=1.0.0"

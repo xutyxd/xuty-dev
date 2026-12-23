@@ -1,0 +1,18 @@
+version: 0.1
+log:
+  level: info
+  formatter: text
+storage:
+  filesystem:
+    rootdirectory: /var/lib/registry
+  delete:
+    enabled: true
+  cache:
+    blobdescriptor: inmemory
+http:
+  addr: :5000
+  relativeurls: true # reached as https (Cloudflare) and as http (inside the cluster)
+  headers:
+    X-Content-Type-Options: [nosniff]
+# No "auth" block: the registry does NOT authenticate. Traefik asks Oathkeeper for every request
+# (middleware.yaml) and is the only pod that can reach this one (networkpolicy.yaml).

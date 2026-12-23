@@ -1,0 +1,20 @@
+# Static PersistentVolume on its own logical volume (README, "Prepare the node").
+# Prerequisite on the node (the registry runs as UID/GID 1000; fsGroup does not apply to hostPath):
+#   sudo mkdir -p /srv/registry/data && sudo chown 1000:1000 /srv/registry/data
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: registry-data
+spec:
+  capacity:
+    storage: 50Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain # deleting the PVC never deletes the images
+  storageClassName: ""
+  claimRef: # reserved for this PVC only
+    namespace: registry
+    name: registry-data
+  hostPath:
+    path: /srv/registry/data
+    type: Directory # fails instead of creating a root-owned folder if the prerequisite is missing

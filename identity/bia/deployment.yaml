@@ -17,6 +17,8 @@ spec:
         keto-write-access: "true"   # the panel edits relation tuples (see keto/networkpolicy.yaml)
     spec:
       automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: registry-pull # Hydra client pull-identity (secrets/identity)
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000 # "node" in the image; the kubelet cannot check a user name

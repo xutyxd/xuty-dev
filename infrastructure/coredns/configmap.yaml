@@ -1,0 +1,17 @@
+# Inside the cluster, registry.<domain> is Traefik instead of Cloudflare: image pushes (BuildKit) and tag
+# scans (Flux) stay on the pod network, without the 100 MB per request limit of Cloudflare's free plan.
+# Traefik asks Oathkeeper in both cases, so the access control is the same.
+#
+# Only HTTP works on this path (Cloudflare terminates TLS): its clients must be told to use it
+# (buildkit/buildkitd.toml, "insecure: true" in image-automation). The kubelet does not use this DNS: it
+# pulls images through Cloudflare like any other client.
+#
+# k3s imports *.override from this optional ConfigMap into its Corefile.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  registry.override: |
+    rewrite name exact registry.${BASE_DOMAIN} traefik.kube-system.svc.cluster.local

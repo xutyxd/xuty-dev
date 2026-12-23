@@ -1,10 +1,16 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# clients/ holds every OAuth2Client (who you are). Each service protected by Ory will also get its
-# own folder with its Rules and Keto relations (what you can do).
+# clients/ holds every OAuth2Client (who you are). Each service protected by Ory also has its own folder
+# with its Rules and Keto relations (what you can do).
 resources:
   - clients                       # Hydra clients, one per actor
+  - registry                      # container registry: Oathkeeper rules and Keto permissions
   - oathkeeper-sentinel-rule.yaml # keeps Oathkeeper Ready while no service is protected
   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
   - ../secrets/identity/hydra-client-forgejo.yaml # CLIENT_ID, CLIENT_SECRET of the Forgejo client
+  - ../secrets/identity/hydra-client-ci-xuty.dev.yaml
+  - ../secrets/identity/hydra-client-ci-bia.yaml
+  - ../secrets/identity/hydra-client-pull-xuty-dev.yaml
+  - ../secrets/identity/hydra-client-pull-identity.yaml
+  - ../secrets/identity/hydra-client-pull-flux.yaml

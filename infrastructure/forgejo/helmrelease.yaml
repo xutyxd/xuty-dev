@@ -58,6 +58,59 @@ spec:
     ingress:
       enabled: false # our own Ingress (ingress.yaml)
 
+    # Registers the runner of infrastructure/forgejo-runner with a token both sides read from SOPS (offline
+    # registration), so a clean install gets its runner back without copying anything by hand. It is a CLI
+    # that writes in the database: it has to run next to Forgejo. It retries until the bootstrap CronJob has
+    # created the organization, and then it just sleeps. Idempotent.
+    extraContainers:
+      - name: runner-registration
+        image: code.forgejo.org/forgejo/forgejo:15.0.14-rootless # same version as "image" above
+        command:
+          - /bin/sh
+          - -c
+          - |
+            trap 'exit 0' TERM
+            until forgejo forgejo-cli actions register --name homelab --scope xuty-lab \
+              --secret-file /etc/runner-token/token; do
+              sleep 15 & wait $!
+            done
+            echo " registered"
+            sleep infinity & wait $!
+        env:
+          - name: GITEA_APP_INI
+            value: /data/gitea/conf/app.ini
+          - name: GITEA_CUSTOM
+            value: /data/gitea
+          - name: GITEA_WORK_DIR
+            value: /data
+          - name: TMPDIR
+            value: /tmp
+          - name: HOME
+            value: /tmp
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 256Mi
+        volumeMounts:
+          - name: data
+            mountPath: /data
+          - name: runner-token
+            mountPath: /etc/runner-token
+            readOnly: true
+    extraVolumes:
+      - name: runner-token
+        secret:
+          secretName: runner-token
+
     gitea:
       # Machine account, created by the chart with the password of our Secret (keys username/password).
       # People never use it: internal sign-in is disabled below. It is used by the bootstrap CronJob
@@ -128,7 +181,7 @@ spec:
           ENABLED: false
 
         actions:
-          ENABLED: false # Forgejo Actions arrive with the runner (roadmap, phase 3)
+          ENABLED: true # each repository opts in ("actions" in bootstrap/settings.json)
 
         cron.update_checker:
           ENABLED: false # no calls home: self-contained

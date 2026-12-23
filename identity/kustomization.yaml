@@ -13,3 +13,4 @@ resources:
   - ../secrets/identity/hydra-credentials.yaml  # secretsSystem, secretsCookie
   - ../secrets/identity/kratos-credentials.yaml # secretsDefault, secretsCookie, secretsCipher (exactly 32 chars)
   - ../secrets/identity/kratos-smtp.yaml        # KRATOS_SMTP (SMTP connection URI)
+  - ../secrets/identity/registry-pull.yaml      # Hydra client pull-identity (dockerconfigjson)

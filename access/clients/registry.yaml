@@ -1,0 +1,74 @@
+# Machines that use the container registry, one client per actor (the place where the secret lives), not per
+# image. This is only WHO they are; what each one can do is in access/registry/permissions.
+#   ci-<repository>   pipeline of a repository
+#   pull-<namespace>  imagePullSecret of a namespace
+# "scope: registry" is required by the Oathkeeper rules of the registry.
+# Pipeline of xuty-lab/xuty.dev
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: ci-xuty.dev
+  namespace: identity
+spec:
+  clientName: ci-xuty.dev
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-ci-xuty.dev
+---
+# Pipeline of xuty-lab/bia
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: ci-bia
+  namespace: identity
+spec:
+  clientName: ci-bia
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-ci-bia
+---
+# imagePullSecret of the namespace xuty-dev
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: pull-xuty-dev
+  namespace: identity
+spec:
+  clientName: pull-xuty-dev
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-pull-xuty-dev
+---
+# imagePullSecret of the namespace identity (bia)
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: pull-identity
+  namespace: identity
+spec:
+  clientName: pull-identity
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-pull-identity
+---
+# Flux: scans the tags of every image
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: pull-flux
+  namespace: identity
+spec:
+  clientName: pull-flux
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-pull-flux

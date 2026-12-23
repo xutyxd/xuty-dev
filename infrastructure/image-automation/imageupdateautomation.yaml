@@ -1,0 +1,32 @@
+# Writes the tags chosen by the ImagePolicies in Git and pushes to main. Flux then deploys that commit like
+# any other: what runs is always what Git says, and going back is a revert (plus a narrower range in the
+# policy, or the next run would update it again).
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: xuty-dev
+  namespace: flux-system
+spec:
+  interval: 5m
+  sourceRef:
+    kind: GitRepository
+    name: xuty-dev-write
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: flux-bot
+        email: flux-bot@${BASE_DOMAIN}
+      messageTemplate: |
+        chore(images): update image tags
+
+        {{ range .Changed.Changes -}}
+        - {{ .Setter }}: {{ .OldValue }} -> {{ .NewValue }}
+        {{ end -}}
+    push:
+      branch: main
+  update:
+    path: ./
+    strategy: Setters

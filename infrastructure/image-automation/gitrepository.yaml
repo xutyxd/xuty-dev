@@ -1,0 +1,15 @@
+# Same repository as the GitRepository flux-system, with write credentials (machine user flux-bot of
+# Forgejo, only a collaborator of this repository). Separate on purpose: the source the whole cluster
+# depends on stays anonymous and read-only.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: xuty-dev-write
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: http://forgejo-http.forgejo.svc.cluster.local:3000/xuty-lab/xuty-dev.git
+  ref:
+    branch: main
+  secretRef:
+    name: flux-bot # username, password

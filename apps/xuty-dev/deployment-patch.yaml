@@ -5,6 +5,8 @@ metadata:
 spec:
   template:
     spec:
+      imagePullSecrets:
+        - name: registry-pull # Hydra client pull-xuty-dev (secrets/xuty-dev)
       containers:
         - name: app
           # Docker Hub for now. It moves to the self-hosted registry (built by Forgejo Actions) later.

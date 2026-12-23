@@ -1,0 +1,15 @@
+{
+  "all": {
+    "viewers": ["pull-flux"]
+  },
+  "repositories": {
+    "xuty.dev": {
+      "owners": ["ci-xuty.dev"],
+      "viewers": ["pull-xuty-dev"]
+    },
+    "bia": {
+      "owners": ["ci-bia"],
+      "viewers": ["pull-identity"]
+    }
+  }
+}

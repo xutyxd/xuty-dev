@@ -7,7 +7,7 @@ All traffic enters through a Cloudflare Tunnel, so no port is open on the router
 are committed encrypted with SOPS + age. Identity and permissions are delegated to the
 [Ory](https://www.ory.sh) suite: one source of truth for people and machines. The source of truth for
 Git is a self-hosted [Forgejo](https://forgejo.org) running in the same cluster; GitHub is a public
-mirror.
+mirror. Images are built in the cluster too, and stored in its own registry.
 
 ## Philosophy
 
@@ -59,9 +59,12 @@ clusters/homelab/
 prerequisites/               Secrets other layers read with postBuild.substituteFrom (ory-credentials)
 database/                    Shared PostgreSQL (static PV)
 identity/                    Ory suite with HelmReleases: kratos, hydra (+maester), keto (OPL), oathkeeper (+maester). And bia, their UI
-access/                      Resources that USE Ory: clients/ (Hydra OAuth2Clients) and Oathkeeper Rules
-infrastructure/              Platform services: cloudflared, forgejo (Git server + bootstrap CronJob)
+access/                      Resources that USE Ory: clients/ (Hydra OAuth2Clients) and one folder per protected
+                             service with its Oathkeeper Rules and Keto permissions (registry/)
+infrastructure/              Platform services: cloudflared, coredns, forgejo (Git server + bootstrap CronJob),
+                             registry, buildkit, forgejo-runner, image-automation
 apps/                        base/ (generic Deployment/Service/Ingress) + one folder per app
+actions/                     Steps shared by the pipelines of every repository (Forgejo Actions)
 secrets/<namespace>/         Kubernetes Secrets encrypted with SOPS (one file per Secret)
 *.sh                         install-sops.sh, setup-sops.sh, sops-secret.sh
 ```
@@ -109,6 +112,9 @@ the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`.
 | PostgreSQL | 17.12-alpine | Database of Ory. |
 | Ory Kratos / Hydra / Keto / Oathkeeper | charts 0.64.0 (v26.2.0) | Identity, OAuth2/OIDC, permissions, access decisions. |
 | Forgejo | 15.0.14 LTS (chart 17.3.5) | Git server, source of truth of this repository. SQLite. |
+| Forgejo runner | 13.3.0 (Docker 29.10.2) | Runs the pipelines (Forgejo Actions). |
+| BuildKit | v0.35.2 | Builds the images, amd64 and arm64 (QEMU). |
+| Distribution | 3.1.5 | Container registry, access controlled by Ory. |
 
 Images and charts are always pinned to an exact version, never `latest`.
 
@@ -142,6 +148,7 @@ sudo mkdir -p /srv/database/postgres && sudo chown 70:70 /srv/database/postgres
 
 Same steps for Forgejo, with a 50G volume at `/srv/forgejo` and its data folder owned by the user of
 the rootless image (UID/GID 1000): `sudo mkdir -p /srv/forgejo/data && sudo chown 1000:1000 /srv/forgejo/data`.
+And for the registry, 50G at `/srv/registry`, with `/srv/registry/data` also owned by 1000:1000.
 
 To grow a volume later: `sudo lvextend -L +10G /dev/ubuntu-vg/database && sudo resize2fs /dev/ubuntu-vg/database`.
 
@@ -227,6 +234,46 @@ CLIENT_SECRET="$(openssl rand -hex 32)"
 ./sops-secret.sh -n hydra-client-forgejo -N identity -l CLIENT_ID=forgejo -l CLIENT_SECRET="$CLIENT_SECRET"
 ./sops-secret.sh -n forgejo-oauth -N forgejo -l key=forgejo -l secret="$CLIENT_SECRET"
 unset CLIENT_SECRET
+
+# Machine user of Flux in Forgejo: the same password for the bootstrap CronJob and for Flux
+PASSWORD="$(openssl rand -hex 32)"
+./sops-secret.sh -n flux-bot -N forgejo     -l username=flux-bot -l password="$PASSWORD"
+./sops-secret.sh -n flux-bot -N flux-system -l username=flux-bot -l password="$PASSWORD"
+unset PASSWORD
+
+# Runner of Forgejo Actions: the same token on both sides (40 hexadecimal characters)
+TOKEN="$(openssl rand -hex 20)"
+./sops-secret.sh -n runner-token -N forgejo        -l token="$TOKEN"
+./sops-secret.sh -n runner-token -N forgejo-runner -l token="$TOKEN"
+# Its uuid, for infrastructure/forgejo-runner/config.yaml: the first 16 characters, an identifier
+printf '%s' "${TOKEN:0:16}" | od -An -tx1 | tr -d ' \n' | sed -E 's/(.{8})(.{4})(.{4})(.{4})(.{12})/\1-\2-\3-\4-\5\n/'
+unset TOKEN
+```
+
+Clients of the registry, one per actor (declared in `access/clients/registry.yaml`). Each one also has the
+same credentials in two Secrets, one for Hydra and one for whoever uses them:
+
+```bash
+# Pipeline of a repository: ci-<repository>
+for REPO in xuty.dev bia; do
+  SECRET="$(openssl rand -hex 32)"
+  ./sops-secret.sh -n "hydra-client-ci-$REPO" -N identity -l CLIENT_ID="ci-$REPO" -l CLIENT_SECRET="$SECRET"
+  ./sops-secret.sh -n "actions-$REPO" -N forgejo -l REGISTRY_USERNAME="ci-$REPO" -l REGISTRY_PASSWORD="$SECRET"
+done
+
+# Whoever pulls: <client> <namespace of its registry-pull Secret>
+umask 077
+while read -r CLIENT NAMESPACE; do
+  SECRET="$(openssl rand -hex 32)"
+  ./sops-secret.sh -n "hydra-client-$CLIENT" -N identity -l CLIENT_ID="$CLIENT" -l CLIENT_SECRET="$SECRET"
+  printf '{"auths":{"registry.xuty.dev":{"auth":"%s"}}}' "$(printf '%s:%s' "$CLIENT" "$SECRET" | base64 -w0)" > /tmp/config.json
+  ./sops-secret.sh -n registry-pull -N "$NAMESPACE" -t docker-registry -f config.json=/tmp/config.json
+done <<'EOF'
+pull-xuty-dev xuty-dev
+pull-identity identity
+pull-flux flux-system
+EOF
+shred -u /tmp/config.json; unset SECRET
 ```
 
 Secrets that come from an external service are better written to a temporary env file, so they do
@@ -351,7 +398,10 @@ internal Service (`http://forgejo-http.forgejo.svc.cluster.local:3000`, no Cloud
   `infrastructure/forgejo/bootstrap/settings.json`.
 - **Bootstrap CronJob** (every 10 minutes, idempotent): makes sure the organization `xuty-lab`
   exists, seeds missing repositories from their `seed` URL (this is how a clean install gets them
-  back) and applies the privileges of the users that already logged in once.
+  back), loads the Actions secrets of each repository, creates the machine users and applies the
+  privileges of the people that already logged in once.
+- **Machine user `flux-bot`**: Flux commits new image tags with it (see [Images](#images)). It can only
+  write in this repository.
 - **Machine account `forgejo-admin`**: used by the CronJob through the API, and for emergencies. It
   cannot sign in to the web UI.
 - **No SSH.** Git uses HTTPS with access tokens. Cloudflare's free plan rejects requests over 100 MB,
@@ -380,9 +430,12 @@ unset PASSWORD
 ### Mirror to GitHub
 
 Forgejo pushes every commit to the `mirror` URL of each repository in `settings.json` (push mirror
-created by the bootstrap CronJob). Push only to Forgejo: the mirror overwrites whatever is on GitHub.
+created by the bootstrap CronJob). Push only to Forgejo: the mirror overwrites whatever is on GitHub,
+and **deletes the branches and tags that Forgejo does not have**. Versions are always created in Forgejo.
 
-The token is a GitHub fine-grained token with *Contents: read and write*:
+The token is a GitHub fine-grained token with access to every mirrored repository, and the permissions
+*Contents: read and write* and *Workflows: read and write* (without the second one, GitHub rejects any
+commit that touches `.github/workflows`):
 
 ```bash
 read -rsp 'GitHub token: ' PAT; echo
@@ -407,6 +460,103 @@ kubectl -n flux-system patch gitrepository flux-system --type merge \
 flux resume kustomization flux-system   # restores the Forgejo URL from Git
 ```
 
+## Images
+
+What is public goes to Docker Hub; what the cluster runs comes from its own registry,
+`registry.<domain>`, private: every pull and push needs credentials.
+
+```
+push to main ──> Forgejo Actions ──> BuildKit ──> registry.<domain>/<name>:<version>
+ (feat, fix)     (forgejo-runner)                           │
+                 semantic-release: version, tag, release    │ scanned every minute
+                                                            v
+   deployed by Flux <── commit of flux-bot to main <── image automation
+```
+
+### Who can do what
+
+The registry only stores. Traefik asks Oathkeeper on every request: Hydra checks the credentials (Basic
+auth with the id and secret of an OAuth2 client) and Keto the permission on that repository.
+
+| Where | What |
+| --- | --- |
+| `access/clients/registry.yaml` | The clients: `ci-<repository>` for pipelines, `pull-<namespace>` for whoever pulls |
+| `access/registry/permissions/permissions.json` | What each client can do. Written to Keto by a CronJob every 10 minutes |
+| `access/registry/rules.yaml` | Generic Oathkeeper rules: a new image does not touch them |
+
+A role: `owners` pull, push and delete; `editors` pull and push; `viewers` only pull.
+
+Inside the cluster `registry.<domain>` resolves to Traefik (`infrastructure/coredns`), so pushes and tag
+scans never leave it. The node pulls through Cloudflare like any other client. From outside, a layer over
+100 MB cannot be pushed (limit of Cloudflare's free plan); from a pipeline there is no limit.
+
+### Pipelines
+
+Forgejo Actions read `.forgejo/workflows` of each repository with `"actions": true` in `settings.json`.
+Use `runs-on: docker`. Jobs are containers without privileges nor a Docker daemon: images are built in the
+shared BuildKit, with the step of this repository:
+
+```yaml
+- uses: https://git.xuty.dev/xuty-lab/xuty-dev/actions/buildkit@main
+  with:
+    username: ${{ secrets.REGISTRY_USERNAME }}
+    password: ${{ secrets.REGISTRY_PASSWORD }}
+- run: buildx build --platform linux/amd64,linux/arm64 --tag registry.xuty.dev/<name>:<version> --push .
+```
+
+Jobs can reach the Internet, Forgejo and BuildKit; NetworkPolicies keep them away from the rest of the
+cluster and the local network. Still, the Docker daemon of the runner and BuildKit are privileged
+containers: only give write access to repositories with Actions to people you trust with the node.
+
+### Automatic updates
+
+An image follows its `ImagePolicy` (`infrastructure/image-automation/images.yaml`, stable versions only)
+through a comment next to its tag, in the `kustomization.yaml` of the app:
+
+```yaml
+images:
+  - name: app
+    newName: registry.${BASE_DOMAIN}/xuty.dev
+    newTag: 1.2.0 # {"$imagepolicy": "flux-system:xuty-dev:tag"}
+```
+
+Flux commits the new tag to `main`, so your clone falls behind: `git pull --rebase` before pushing. To go
+back to a previous version, revert the commit and narrow the `range` of the policy (for example
+`">=1.0.0 <1.3.0"`), or the next run updates it again.
+
+### Adding an image
+
+1. Two clients (or only `ci-<repository>` if its namespace already pulls) in `access/clients/registry.yaml`,
+   with their Secrets (step 5) listed in `access/kustomization.yaml` and in the layer that uses them.
+2. The repository and its permissions in `permissions.json`.
+3. The Git repository in `infrastructure/forgejo/bootstrap/settings.json`, and its Actions Secret mounted in
+   `cronjob.yaml`.
+4. Its `ImageRepository` and `ImagePolicy`, and `imagePullSecrets` + the comment in the app.
+
+### After a clean install
+
+The registry starts empty. The website and Bia stay in `ImagePullBackOff` until their images are back; the
+rest does not depend on them. Bia first, because it is needed to sign in to Forgejo: copy the deployed
+version from Docker Hub.
+
+```bash
+export SOPS_AGE_KEY_FILE="$PWD/age.key"
+VERSION=1.2.0 # the tag in identity/bia/kustomization.yaml
+sops -d --extract '["data"]["REGISTRY_PASSWORD"]' secrets/forgejo/actions-bia.yaml | base64 -d |
+  docker login registry.xuty.dev -u ci-bia --password-stdin
+docker buildx imagetools create -t "registry.xuty.dev/bia:$VERSION" "xutyxd/bia:$VERSION"
+docker logout registry.xuty.dev
+```
+
+Then sign in to Forgejo and run the workflow *Release* of `xuty.dev` by hand (Actions → Release → Run
+workflow): it builds the last version again.
+
+### Space
+
+Old versions are never deleted. To make room, delete a manifest through the API with the `ci-` client of its
+repository and then run the garbage collector: `kubectl -n registry exec deploy/registry -- registry
+garbage-collect /etc/distribution/config.yml`.
+
 ## Storage
 
 Each service with data uses a static `hostPath` PersistentVolume declared in Git
@@ -420,6 +570,8 @@ The only manual step is creating the folder with the UID/GID of the container: `
 apply to `hostPath` volumes. The `spec` of a PVC is immutable: changing it means deleting the PVC.
 
 ## Adding an app
+
+Its image, if it is built here: [Adding an image](#adding-an-image).
 
 1. Create `apps/<app>/` with `namespace.yaml`, a `kustomization.yaml` that uses `../base` with
    `namePrefix: <app>-` and `labels` (`app: <app>`, `includeSelectors: true`), and patches for the
@@ -452,7 +604,7 @@ Names get the prefix: the Service of `apps/xuty-dev` is `xuty-dev-app`. Use fina
 2. Forgejo in the cluster as the source of truth for Git (login through Ory), with a push
    mirror to GitHub. Done.
 3. Self-hosted container registry protected by Ory, Forgejo Actions with a shared BuildKit, image
-   automation.
+   automation. In progress.
 4. Observability (VictoriaMetrics + Grafana with login through Ory) on static volumes.
 
 ## License

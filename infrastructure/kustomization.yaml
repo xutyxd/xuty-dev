@@ -3,9 +3,21 @@ kind: Kustomization
 
 resources:
   - cloudflared
+  - coredns          # registry.<domain> stays inside the cluster
   - forgejo
+  - registry
+  - buildkit
+  - forgejo-runner
+  - image-automation
   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
   - ../secrets/cloudflared/cloudflared-credentials.yaml # tunnel token
   - ../secrets/forgejo/forgejo-admin.yaml               # machine account (username, password)
   - ../secrets/forgejo/forgejo-oauth.yaml               # Hydra client of Forgejo (key, secret)
   - ../secrets/forgejo/github-mirror.yaml               # GitHub token of the push mirrors (username, token)
+  - ../secrets/forgejo/flux-bot.yaml                    # machine user of Flux (username, password)
+  - ../secrets/forgejo/actions-xuty.dev.yaml            # Actions secrets of each repository
+  - ../secrets/forgejo/actions-bia.yaml
+  - ../secrets/forgejo/runner-token.yaml                # same token in both namespaces
+  - ../secrets/forgejo-runner/runner-token.yaml
+  - ../secrets/flux-system/flux-bot.yaml                # same credentials as forgejo/flux-bot
+  - ../secrets/flux-system/registry-pull.yaml           # Hydra client pull-flux (dockerconfigjson)

@@ -1,0 +1,48 @@
+# Shared by the pipelines of every repository: prepares buildx against the BuildKit of the cluster.
+#
+#   - uses: https://git.xuty.dev/xuty-lab/xuty-dev/actions/buildkit@main
+#     with:
+#       username: ${{ secrets.REGISTRY_USERNAME }}
+#       password: ${{ secrets.REGISTRY_PASSWORD }}
+#   - run: buildx build --platform linux/amd64,linux/arm64 --tag registry.xuty.dev/<name>:<version> --push .
+#
+# buildx is used on its own ("buildx", not "docker buildx"): jobs have no Docker daemon, and "docker login"
+# would need one. The credentials are written where buildx reads them and sent to BuildKit in each build.
+name: BuildKit
+description: buildx connected to the BuildKit of the cluster, logged in to the registry
+inputs:
+  registry:
+    description: Host of the registry
+    default: registry.xuty.dev
+  username:
+    description: Hydra client of the pipeline (ci-<repository>)
+    required: true
+  password:
+    description: Secret of that client
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install buildx
+      shell: bash
+      env:
+        VERSION: v0.39.1
+        SHA256: 903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4
+      run: |
+        curl -fsSL --retry 3 -o /tmp/buildx "https://github.com/docker/buildx/releases/download/$VERSION/buildx-$VERSION.linux-amd64"
+        echo "$SHA256  /tmp/buildx" | sha256sum --check --quiet
+        install -m 0755 /tmp/buildx /usr/local/bin/buildx
+    - name: Log in to the registry
+      shell: bash
+      env:
+        REGISTRY: ${{ inputs.registry }}
+        USERNAME: ${{ inputs.username }}
+        PASSWORD: ${{ inputs.password }}
+      run: |
+        umask 077
+        mkdir -p ~/.docker
+        auth="$(printf '%s:%s' "$USERNAME" "$PASSWORD" | base64 -w0)"
+        printf '{"auths":{"%s":{"auth":"%s"}}}' "$REGISTRY" "$auth" > ~/.docker/config.json
+    - name: Connect to BuildKit
+      shell: bash
+      run: buildx create --name cluster --driver remote --use --bootstrap tcp://buildkitd.buildkit.svc.cluster.local:1234

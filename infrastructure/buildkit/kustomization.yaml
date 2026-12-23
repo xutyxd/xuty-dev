@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: buildkit
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+
+# The generated name carries a hash of the content: a change restarts buildkitd.
+configMapGenerator:
+  - name: buildkitd
+    files:
+      - buildkitd.toml

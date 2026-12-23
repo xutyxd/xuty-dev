@@ -4,12 +4,33 @@
     "full_name": "xuty lab",
     "visibility": "public"
   },
+  "machine_users": [
+    "flux-bot"
+  ],
   "repos": [
     {
       "name": "xuty-dev",
       "seed": "https://github.com/xutyxd/xuty-dev.git",
       "mirror": "https://github.com/xutyxd/xuty-dev.git",
-      "private": false
+      "private": false,
+      "actions": false,
+      "collaborators": {
+        "flux-bot": "write"
+      }
+    },
+    {
+      "name": "xuty.dev",
+      "seed": "https://github.com/xutyxd/xuty.dev.git",
+      "mirror": "https://github.com/xutyxd/xuty.dev.git",
+      "private": false,
+      "actions": true
+    },
+    {
+      "name": "bia",
+      "seed": "https://github.com/xutyxd/bia.git",
+      "mirror": "https://github.com/xutyxd/bia.git",
+      "private": false,
+      "actions": true
     }
   ],
   "privileged_users": [

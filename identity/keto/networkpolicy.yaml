@@ -22,8 +22,8 @@ spec:
       ports:
         - protocol: TCP
           port: 4466
-    # Bia (is this user an administrator? + the Keto section of the panel) and the CronJob that grants
-    # its administrators
+    # Bia (is this user an administrator? + the Keto section of the panel) and the CronJobs that load
+    # relations declared in Git: administrators of Bia, permissions of the registry
     - from:
         - podSelector:
             matchLabels:
@@ -31,6 +31,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: bia-admins
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: registry-permissions
       ports:
         - protocol: TCP
           port: 4466

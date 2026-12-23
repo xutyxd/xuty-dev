@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: registry
+  namespace: registry
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web # HTTP: Cloudflare terminates TLS
+    # <namespace>-<name>@kubernetescrd. If the Middleware is missing Traefik disables the route.
+    traefik.ingress.kubernetes.io/router.middlewares: registry-oathkeeper@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: registry.${BASE_DOMAIN}
+      http:
+        paths:
+          - path: /v2
+            pathType: Prefix
+            backend:
+              service:
+                name: registry
+                port:
+                  name: http

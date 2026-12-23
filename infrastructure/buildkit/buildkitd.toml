@@ -1,0 +1,15 @@
+# https://docs.docker.com/build/buildkit/toml-configuration/
+# No "insecure-entitlements": a Dockerfile cannot ask for RUN --security=insecure nor for the host network.
+
+[worker.oci]
+  enabled = true
+  # Below the 20Gi of the emptyDir (deployment.yaml): over that limit the kubelet evicts the pod
+  gc = true
+  maxUsedSpace = "15GB"
+
+[worker.containerd]
+  enabled = false
+
+# Inside the cluster registry.<domain> is Traefik, over plain HTTP (see infrastructure/coredns)
+[registry."registry.${BASE_DOMAIN}"]
+  http = true

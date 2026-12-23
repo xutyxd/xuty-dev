@@ -1,4 +1,4 @@
-# Keeps Forgejo converged to settings.json (organization, repositories, privileged users).
+# Keeps Forgejo converged to settings.json (organization, machine users, repositories, privileged users).
 # A CronJob, not a one-shot Job: a privileged user only gets an account on their first Ory login,
 # whenever that happens, and the next run applies their privileges. To run it now:
 #   kubectl -n forgejo create job --from=cronjob/forgejo-bootstrap forgejo-bootstrap-manual
@@ -37,6 +37,8 @@ spec:
                   value: "1"
                 - name: FORGEJO_URL
                   value: http://forgejo-http.forgejo.svc.cluster.local:3000
+                - name: BASE_DOMAIN
+                  value: ${BASE_DOMAIN}
                 - name: FORGEJO_USERNAME
                   valueFrom:
                     secretKeyRef:
@@ -73,7 +75,26 @@ spec:
                 - name: config
                   mountPath: /config
                   readOnly: true
+                - name: flux-bot
+                  mountPath: /secrets/users/flux-bot
+                  readOnly: true
+                # Actions secrets of each repository: one file per secret
+                - name: actions-xuty-dev-web
+                  mountPath: /secrets/actions/xuty.dev
+                  readOnly: true
+                - name: actions-bia
+                  mountPath: /secrets/actions/bia
+                  readOnly: true
           volumes:
             - name: config
               configMap:
                 name: forgejo-bootstrap # kustomize appends the content hash and rewrites this name
+            - name: flux-bot
+              secret:
+                secretName: flux-bot
+            - name: actions-xuty-dev-web
+              secret:
+                secretName: actions-xuty.dev
+            - name: actions-bia
+              secret:
+                secretName: actions-bia

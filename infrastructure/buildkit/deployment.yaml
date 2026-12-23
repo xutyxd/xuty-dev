@@ -1,0 +1,82 @@
+# buildkitd: the build engine behind "docker buildx", shared by every pipeline. A job sends it the context
+# and the Dockerfile; it builds and pushes the image with the registry credentials of the job (it keeps none).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: buildkitd
+  namespace: buildkit
+spec:
+  replicas: 1 # the layer cache lives in the pod
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: buildkitd
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: buildkitd
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false # no BUILDKITD_* variables from the Service: buildkitd reads them as config
+      initContainers:
+        # Registers QEMU for arm64 in the kernel of the node (binfmt_misc is global), on every start of the
+        # pod: it survives reboots. Only the RUN steps of an arm64 build are emulated.
+        - name: binfmt
+          image: tonistiigi/binfmt:qemu-v10.2.3
+          args: ["--install", "arm64"]
+          securityContext:
+            privileged: true # writes in /proc/sys/fs/binfmt_misc
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: buildkitd
+          image: moby/buildkit:v0.35.2
+          args:
+            - --addr
+            - tcp://0.0.0.0:1234 # pipelines
+            - --addr
+            - unix:///run/buildkit/buildkitd.sock # probes
+            - --config
+            - /etc/buildkit/buildkitd.toml
+          securityContext:
+            privileged: true # mounts overlayfs and creates namespaces for every RUN
+          ports:
+            - name: buildkit
+              containerPort: 1234
+          readinessProbe:
+            exec:
+              command: ["buildctl", "debug", "workers"]
+            initialDelaySeconds: 5
+            periodSeconds: 30
+            timeoutSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["buildctl", "debug", "workers"]
+            initialDelaySeconds: 15
+            periodSeconds: 60
+            timeoutSeconds: 10
+          # No CPU limit: it would throttle builds even with the node idle
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/buildkit
+              readOnly: true
+            - name: cache
+              mountPath: /var/lib/buildkit
+      volumes:
+        - name: config
+          configMap:
+            name: buildkitd # kustomize appends the content hash and rewrites this name
+        - name: cache # lost when the pod is recreated: the next build is just slower
+          emptyDir:
+            sizeLimit: 20Gi

@@ -26,6 +26,20 @@ spec:
           podSelector:
             matchLabels:
               app: source-controller
+        # Flux image automation: commits the new image tags
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: flux-system
+          podSelector:
+            matchLabels:
+              app: image-automation-controller
+        # The runner asks for jobs and reports their logs
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: forgejo-runner
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: forgejo-runner
         # The bootstrap CronJob of this namespace (API calls)
         - podSelector:
             matchLabels:

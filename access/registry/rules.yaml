@@ -1,0 +1,150 @@
+# Oathkeeper rules of the container registry (matching_strategy: regexp). For every request:
+#   1. oauth2_client_credentials: Basic client_id:client_secret -> grant against Hydra. Without
+#      credentials, or with wrong ones: 401 + WWW-Authenticate (docker then sends them).
+#   2. remote_json: asks Keto if ServiceAccount:<client_id> has the permission on
+#      Resource:registry/<repository>. If not: 403.
+#   3. 2xx: Traefik forwards the original request to the registry (infrastructure/registry).
+#
+#   GET, HEAD          pull   -> read
+#   POST, PUT, PATCH   push   -> update
+#   DELETE             delete -> delete (owners only)
+#
+# The rules are generic: a new repository or client does not touch this file, only access/clients and
+# access/registry/permissions. Paths without a rule (the catalog, /v2/_catalog) get a 404.
+#
+# Capture groups of the URL (each <...>, in order): 0 scheme, 1 repository, 2 kind, 3 rest. Inside <...>
+# only non-capturing groups (?:...), to keep the indexes.
+#
+# "upstream" is not used (Decision API, not the proxy), but the CRD requires it. Each rule only declares
+# www_authenticate: a second handler without "when" would match too, and Oathkeeper answers 500 when two do.
+#
+# Known limit: a cross-repository mount (POST ...?mount=<digest>&from=<other>) only checks the target.
+# Login check of docker: it is enough to be authenticated. Oathkeeper drops the trailing slash before
+# matching, so "/v2/" alone would never match.
+apiVersion: oathkeeper.ory.sh/v1alpha1
+kind: Rule
+metadata:
+  name: registry-base
+  namespace: identity
+spec:
+  upstream:
+    url: http://registry.registry.svc.cluster.local:5000
+    preserveHost: true
+  match:
+    url: <https|http>://registry.${BASE_DOMAIN}/v2</?>
+    methods: [GET, HEAD]
+  authenticators:
+    - handler: oauth2_client_credentials
+      config:
+        required_scope: [registry]
+  authorizer:
+    handler: allow
+  mutators:
+    - handler: noop
+  errors:
+    - handler: www_authenticate
+      config:
+        when:
+          - error: [unauthorized]
+---
+apiVersion: oathkeeper.ory.sh/v1alpha1
+kind: Rule
+metadata:
+  name: registry-pull
+  namespace: identity
+spec:
+  upstream:
+    url: http://registry.registry.svc.cluster.local:5000
+    preserveHost: true
+  match:
+    url: <https|http>://registry.${BASE_DOMAIN}/v2/<[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*>/<manifests|blobs|tags|referrers>/<.*>
+    methods: [GET, HEAD]
+  authenticators:
+    - handler: oauth2_client_credentials
+      config:
+        required_scope: [registry]
+  authorizer:
+    handler: remote_json
+    config:
+      payload: |
+        {
+          "namespace": "Resource",
+          "object": "registry/{{ printIndex .MatchContext.RegexpCaptureGroups 1 }}",
+          "relation": "read",
+          "subject_set": { "namespace": "ServiceAccount", "object": "{{ print .Subject }}", "relation": "" }
+        }
+  mutators:
+    - handler: noop
+  errors:
+    - handler: www_authenticate
+      config:
+        when:
+          - error: [unauthorized]
+---
+apiVersion: oathkeeper.ory.sh/v1alpha1
+kind: Rule
+metadata:
+  name: registry-push
+  namespace: identity
+spec:
+  upstream:
+    url: http://registry.registry.svc.cluster.local:5000
+    preserveHost: true
+  match:
+    url: <https|http>://registry.${BASE_DOMAIN}/v2/<[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*>/<manifests|blobs|tags|referrers>/<.*>
+    methods: [POST, PUT, PATCH]
+  authenticators:
+    - handler: oauth2_client_credentials
+      config:
+        required_scope: [registry]
+  authorizer:
+    handler: remote_json
+    config:
+      payload: |
+        {
+          "namespace": "Resource",
+          "object": "registry/{{ printIndex .MatchContext.RegexpCaptureGroups 1 }}",
+          "relation": "update",
+          "subject_set": { "namespace": "ServiceAccount", "object": "{{ print .Subject }}", "relation": "" }
+        }
+  mutators:
+    - handler: noop
+  errors:
+    - handler: www_authenticate
+      config:
+        when:
+          - error: [unauthorized]
+---
+apiVersion: oathkeeper.ory.sh/v1alpha1
+kind: Rule
+metadata:
+  name: registry-delete
+  namespace: identity
+spec:
+  upstream:
+    url: http://registry.registry.svc.cluster.local:5000
+    preserveHost: true
+  match:
+    url: <https|http>://registry.${BASE_DOMAIN}/v2/<[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*>/<manifests|blobs|tags|referrers>/<.*>
+    methods: [DELETE]
+  authenticators:
+    - handler: oauth2_client_credentials
+      config:
+        required_scope: [registry]
+  authorizer:
+    handler: remote_json
+    config:
+      payload: |
+        {
+          "namespace": "Resource",
+          "object": "registry/{{ printIndex .MatchContext.RegexpCaptureGroups 1 }}",
+          "relation": "delete",
+          "subject_set": { "namespace": "ServiceAccount", "object": "{{ print .Subject }}", "relation": "" }
+        }
+  mutators:
+    - handler: noop
+  errors:
+    - handler: www_authenticate
+      config:
+        when:
+          - error: [unauthorized]
