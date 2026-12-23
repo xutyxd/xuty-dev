@@ -58,15 +58,42 @@ spec:
           # value ("true" or true) keeps Kratos from starting.
 
         selfservice:
-          # The screens (ui_url) are served by the identity UI at auth.${BASE_DOMAIN}. Until it is
-          # deployed, browser flows redirect to a URL that does not answer; API flows
-          # (/self-service/*/api) and /sessions/whoami already work.
+          # The screens (ui_url) are served by Bia at auth.${BASE_DOMAIN} (identity/bia).
           default_browser_return_url: https://${BASE_DOMAIN}/
           allowed_return_urls:
             - https://${BASE_DOMAIN}
             - https://auth.${BASE_DOMAIN}
           methods:
             password:
+              enabled: true
+            # One-time code by email: recovery, verification and passwordless login
+            code:
+              enabled: true
+              passwordless_enabled: true
+            # Passkeys: first factor, without password
+            passkey:
+              enabled: true
+              config:
+                rp:
+                  display_name: ${BASE_DOMAIN}
+                  id: ${BASE_DOMAIN} # changing it invalidates every registered passkey and key
+                  origins:
+                    - https://auth.${BASE_DOMAIN}
+            # Second factors: security keys, authenticator app and backup codes
+            webauthn:
+              enabled: true
+              config:
+                passwordless: false
+                rp:
+                  display_name: ${BASE_DOMAIN}
+                  id: ${BASE_DOMAIN}
+                  origins:
+                    - https://auth.${BASE_DOMAIN}
+            totp:
+              enabled: true
+              config:
+                issuer: ${BASE_DOMAIN}
+            lookup_secret:
               enabled: true
           flows:
             error:
@@ -76,20 +103,27 @@ spec:
             registration:
               enabled: true
               ui_url: https://auth.${BASE_DOMAIN}/registration
+              enable_legacy_one_step: false # traits first, then the credential
             settings:
               ui_url: https://auth.${BASE_DOMAIN}/settings
+              required_aal: highest_available
             recovery:
               enabled: true
               ui_url: https://auth.${BASE_DOMAIN}/recovery
+              use: code
             verification:
               enabled: true
               ui_url: https://auth.${BASE_DOMAIN}/verification
+              use: code
             logout:
               after:
                 default_browser_return_url: https://${BASE_DOMAIN}/
 
         session:
           lifespan: 24h
+          # Whoever has a second factor must use it: without it the session is not valid anywhere
+          whoami:
+            required_aal: highest_available
           cookie:
             domain: ${BASE_DOMAIN}
             same_site: Lax

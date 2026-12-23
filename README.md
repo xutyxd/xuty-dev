@@ -58,7 +58,7 @@ clusters/homelab/
   <layer>.yaml               One Flux Kustomization per layer: dependsOn, SOPS decryption, substitutions
 prerequisites/               Secrets other layers read with postBuild.substituteFrom (ory-credentials)
 database/                    Shared PostgreSQL (static PV)
-identity/                    Ory suite with HelmReleases: kratos, hydra (+maester), keto (OPL), oathkeeper (+maester)
+identity/                    Ory suite with HelmReleases: kratos, hydra (+maester), keto (OPL), oathkeeper (+maester). And bia, their UI
 access/                      Resources that USE Ory: clients/ (Hydra OAuth2Clients) and Oathkeeper Rules
 infrastructure/              Platform services: cloudflared, forgejo (Git server + bootstrap CronJob)
 apps/                        base/ (generic Deployment/Service/Ingress) + one folder per app
@@ -315,12 +315,16 @@ kubectl -n forgejo logs job/$(kubectl -n forgejo get jobs -o name | tail -1 | cu
 | Hydra | OAuth2 / OpenID Connect provider | `oauth.<domain>` (public endpoint only) |
 | Keto | Permissions (OPL model in `identity/keto/namespaces.keto.ts`) | Internal |
 | Oathkeeper | Access decisions (Decision API, used by Traefik ForwardAuth) | Internal |
+| [Bia](https://github.com/xutyxd/bia) | Screens of Kratos and Hydra, account and administration panel (`/admin`) | `auth.<domain>` |
 
 - The admin APIs of Kratos (4434) and Hydra (4445) are **never** exposed. NetworkPolicies limit which
   pod can reach which port.
-- The login/consent UI is served by the identity UI at `auth.<domain>` (work in progress). Until it is
-  deployed, the API flows of Kratos, `/sessions/whoami` and the `client_credentials` grant of Hydra
-  work, but browser flows and `authorization_code` do not.
+- **Sign-in methods**: password, one-time code by email and passkeys; as second factor, security keys,
+  authenticator app and backup codes. Whoever sets up a second factor must use it from then on.
+- **Usernames are unique** whatever the sign-in method (Kratos rejects a duplicate on registration and
+  on rename, ignoring case). It matters: administrators are declared by username.
+- **Administrators of Bia** are declared in `identity/bia/admins/admins.json`. A CronJob (every 10
+  minutes) writes them to Keto, and removes any direct member of the role that is not in the list.
 - **Protecting a service with Ory** (no auth in the service itself): Traefik asks Oathkeeper's Decision
   API (ForwardAuth) on every request. Hydra answers *who are you* (one OAuth2 client per actor,
   declared as an `OAuth2Client`), Keto answers *what can you do*. Oathkeeper's proxy (4455) is not used:
@@ -340,9 +344,8 @@ internal Service (`http://forgejo-http.forgejo.svc.cluster.local:3000`, no Cloud
 
 - **Login only through Ory.** Forgejo's authentication source `ory` is an OpenID Connect client of
   Hydra (`access/clients/forgejo.yaml`). Local sign-in and local registration are disabled. An
-  account is created on the first Ory login, named after the `nickname` claim of the ID token. The
-  identity UI fills `nickname` (and `preferred_username`, which Forgejo 15 does not read yet) with the
-  Kratos trait `username`, plus `email`, `email_verified` and `name`.
+  account is created on the first Ory login, named after the Kratos trait
+  `username`, which Bia sends in the `preferred_username` claim of the ID token.
 - **New accounts are restricted**: they only see what they are given and cannot create repositories.
   Privileged users (administrator, unrestricted, owner of the organization) are declared in
   `infrastructure/forgejo/bootstrap/settings.json`.
@@ -356,9 +359,11 @@ internal Service (`http://forgejo-http.forgejo.svc.cluster.local:3000`, no Cloud
 
 ### Pushing
 
-Until the identity UI is deployed nobody can sign in through Ory, so there is no personal token yet.
-In the meantime, push with a token of the machine account, scoped to repositories (the commit author
-is still you; the token only authenticates the push):
+Sign in to `git.<domain>` through Ory and create a token with the scope `write:repository` (Settings →
+Applications). When git asks for credentials: your username and, as password, the token.
+
+If Ory does not work, push with a token of the machine account (the commit author is still you; the
+token only authenticates the push), and delete it afterwards:
 
 ```bash
 # Locally, from the root of the repository. sops does not look for age.key in the current folder.
@@ -367,13 +372,10 @@ export SOPS_AGE_KEY_FILE="$PWD/age.key"
 # When git asks for credentials: user forgejo-admin, password the token.
 PASSWORD="$(sops -d --extract '["data"]["password"]' secrets/forgejo/forgejo-admin.yaml | base64 -d)"
 curl -s -u "forgejo-admin:$PASSWORD" -H 'Content-Type: application/json' \
-  -d '{"name":"push-until-identity-ui","scopes":["write:repository"]}' \
+  -d '{"name":"emergency-push","scopes":["write:repository"]}' \
   https://git.xuty.dev/api/v1/users/forgejo-admin/tokens
 unset PASSWORD
 ```
-
-Once the identity UI works: sign in through Ory, create your own token, and delete the
-`push-until-identity-ui` token of `forgejo-admin`.
 
 ### Mirror to GitHub
 
@@ -448,7 +450,7 @@ Names get the prefix: the Service of `apps/xuty-dev` is `xuty-dev-app`. Use fina
 
 1. Ory working end to end on a clean node. Done.
 2. Forgejo in the cluster as the source of truth for Git (login through Ory), with a push
-   mirror to GitHub. Done; pending: the identity UI, to sign in.
+   mirror to GitHub. Done.
 3. Self-hosted container registry protected by Ory, Forgejo Actions with a shared BuildKit, image
    automation.
 4. Observability (VictoriaMetrics + Grafana with login through Ory) on static volumes.

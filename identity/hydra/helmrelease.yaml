@@ -51,10 +51,9 @@ spec:
         urls:
           self:
             issuer: https://oauth.${BASE_DOMAIN}/
-          # Hydra delegates login/consent/logout to the identity UI (auth.<domain>). The UI accepts the
+          # Hydra delegates login/consent/logout to Bia (auth.<domain>, identity/bia). Bia accepts the
           # Kratos login itself and reports it to Hydra through the admin API (4445).
           # client_credentials (machine to machine) never goes through these screens.
-          # TODO(identity-ui): align these paths with the routes of the UI.
           login: https://auth.${BASE_DOMAIN}/oauth2/login
           consent: https://auth.${BASE_DOMAIN}/oauth2/consent
           logout: https://auth.${BASE_DOMAIN}/oauth2/logout

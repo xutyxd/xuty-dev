@@ -22,10 +22,21 @@ spec:
       ports:
         - protocol: TCP
           port: 4466
-    # TODO(identity-ui): allow the UI here if it checks permissions or lists relations.
+    # Bia (is this user an administrator? + the Keto section of the panel) and the CronJob that grants
+    # its administrators
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bia
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bia-admins
+      ports:
+        - protocol: TCP
+          port: 4466
 ---
 # Write API (4467): only pods that carry the explicit label keto-write-access: "true"
-# (e.g. the Jobs that load relation tuples declared in Git).
+# (Bia and the CronJobs that load relation tuples declared in Git).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

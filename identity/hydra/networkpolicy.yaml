@@ -44,8 +44,10 @@ spec:
             matchLabels:
               app.kubernetes.io/name: hydra-hydra-maester
               app.kubernetes.io/instance: hydra
+        # Bia: accepts the login, consent and logout challenges, and administers the clients
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bia
       ports:
         - protocol: TCP
           port: 4445
-    # TODO(identity-ui): when the UI is deployed, allow it on 4445 (accept/reject login, consent and
-    # logout challenges) with the label of its pods.

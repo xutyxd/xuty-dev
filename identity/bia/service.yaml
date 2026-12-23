@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: bia
+  namespace: identity
+spec:
+  selector:
+    app.kubernetes.io/name: bia
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

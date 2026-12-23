@@ -21,7 +21,7 @@ spec:
   postLogoutRedirectUris:
     - https://git.${BASE_DOMAIN}/
   tokenEndpointAuthMethod: client_secret_basic
-  # First-party application: the identity UI does not ask the user to grant consent.
+  # First-party application: Bia does not ask the user to grant consent.
   skipConsent: true
   skipLogoutConsent: true
   secretName: hydra-client-forgejo

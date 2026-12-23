@@ -45,5 +45,21 @@ spec:
           port: 4433
         - protocol: TCP
           port: 4434
-    # TODO(identity-ui): when the UI is deployed, allow it here (4433 for self-service flows, 4434 if
-    # it administers identities) with the label of its pods.
+    # Bia: self-service flows and sessions (4433), administration of identities (4434)
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bia
+      ports:
+        - protocol: TCP
+          port: 4433
+        - protocol: TCP
+          port: 4434
+    # CronJob that grants the administrators of Bia: looks identities up by username
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bia-admins
+      ports:
+        - protocol: TCP
+          port: 4434
