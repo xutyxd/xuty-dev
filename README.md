@@ -372,18 +372,24 @@ curl -s -u "forgejo-admin:$PASSWORD" -H 'Content-Type: application/json' \
 unset PASSWORD
 ```
 
-Push to Forgejo and to GitHub at once (two push URLs on one remote), so GitHub stays current until
-its push mirror is configured:
-
-```bash
-git remote set-url origin https://git.xuty.dev/xuty-lab/xuty-dev.git
-git remote set-url --add --push origin https://git.xuty.dev/xuty-lab/xuty-dev.git
-git remote set-url --add --push origin https://github.com/xutyxd/xuty-dev.git
-git remote -v   # fetch from Forgejo, push to both
-```
-
 Once the identity UI works: sign in through Ory, create your own token, and delete the
 `push-until-identity-ui` token of `forgejo-admin`.
+
+### Mirror to GitHub
+
+Forgejo pushes every commit to the `mirror` URL of each repository in `settings.json` (push mirror
+created by the bootstrap CronJob). Push only to Forgejo: the mirror overwrites whatever is on GitHub.
+
+The token is a GitHub fine-grained token with *Contents: read and write*:
+
+```bash
+read -rsp 'GitHub token: ' PAT; echo
+./sops-secret.sh -n github-mirror -N forgejo -l username=xutyxd -l token="$PAT"
+unset PAT
+```
+
+When it expires, store the new one with the same command plus `--edit`, only with `-l token=`. The
+next failed sync makes the CronJob recreate the mirror with the new token.
 
 ### When Forgejo is down
 
@@ -441,8 +447,8 @@ Names get the prefix: the Service of `apps/xuty-dev` is `xuty-dev-app`. Use fina
 ## Roadmap
 
 1. Ory working end to end on a clean node. Done.
-2. Forgejo in the cluster as the source of truth for Git (login through Ory). Done; pending: push
-   mirrors to GitHub (needs a GitHub token).
+2. Forgejo in the cluster as the source of truth for Git (login through Ory), with a push
+   mirror to GitHub. Done; pending: the identity UI, to sign in.
 3. Self-hosted container registry protected by Ory, Forgejo Actions with a shared BuildKit, image
    automation.
 4. Observability (VictoriaMetrics + Grafana with login through Ory) on static volumes.

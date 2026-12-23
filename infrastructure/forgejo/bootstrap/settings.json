@@ -8,6 +8,7 @@
     {
       "name": "xuty-dev",
       "seed": "https://github.com/xutyxd/xuty-dev.git",
+      "mirror": "https://github.com/xutyxd/xuty-dev.git",
       "private": false
     }
   ],

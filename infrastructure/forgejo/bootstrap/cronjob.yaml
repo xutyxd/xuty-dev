@@ -47,6 +47,17 @@ spec:
                     secretKeyRef:
                       name: forgejo-admin
                       key: password
+                # GitHub account and fine-grained token (Contents: read and write) of the push mirrors
+                - name: MIRROR_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: github-mirror
+                      key: username
+                - name: MIRROR_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: github-mirror
+                      key: token
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true

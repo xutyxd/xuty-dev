@@ -3,7 +3,9 @@
 1. The organization exists, with the declared name and visibility.
 2. Every repository exists. A missing one is seeded once by migrating it from its "seed" URL (a
    plain copy, not a mirror): this is how a clean install gets its repositories back.
-3. Every privileged user that already has an account (created on their first Ory login) is an
+3. Every repository with a "mirror" URL has a push mirror to it: Forgejo pushes each commit there.
+   The mirror is a full copy, anything that only exists on the other side is overwritten.
+4. Every privileged user that already has an account (created on their first Ory login) is an
    administrator, unrestricted, can create repositories and is an owner of the organization. A user
    who never logged in is skipped and picked up by a later run.
 
@@ -98,6 +100,43 @@ def ensure_repos():
             print(f"repo {owner}/{repo['name']}: up to date")
 
 
+def ensure_push_mirrors():
+    owner = SETTINGS["org"]["name"]
+    for repo in SETTINGS["repos"]:
+        target = repo.get("mirror")
+        if not target:
+            continue
+        path = f"/repos/{owner}/{repo['name']}"
+        _, info = call("GET", path, absent=())
+        if info["empty"]:
+            # Mirroring an empty repository would delete everything on the other side.
+            print(f"mirror {target}: {owner}/{repo['name']} is empty, skipped")
+            continue
+        _, mirrors = call("GET", f"{path}/push_mirrors", absent=())
+        healthy = False
+        for mirror in mirrors or []:
+            if mirror["remote_address"] != target:
+                continue
+            if mirror["last_error"] or healthy:
+                # The API cannot update credentials: recreate it, which picks up a rotated token.
+                print(f"mirror {target}: removing it, last error: {mirror['last_error'] or 'duplicate'}")
+                call("DELETE", f"{path}/push_mirrors/{mirror['remote_name']}")
+            else:
+                healthy = True
+        if healthy:
+            print(f"mirror {target}: up to date")
+            continue
+        call("POST", f"{path}/push_mirrors", {
+            "remote_address": target,
+            "remote_username": os.environ["MIRROR_USERNAME"],
+            "remote_password": os.environ["MIRROR_TOKEN"],
+            "interval": "8h0m0s",
+            "sync_on_commit": True,
+        }, absent=())
+        call("POST", f"{path}/push_mirrors-sync", absent=())
+        print(f"mirror {target}: created, first sync requested")
+
+
 def owners_team_id():
     org = SETTINGS["org"]["name"]
     _, teams = call("GET", f"/orgs/{org}/teams")
@@ -132,6 +171,7 @@ def main():
     ensure_org()
     ensure_repos()
     ensure_privileged_users()
+    ensure_push_mirrors()  # last: a GitHub problem must not block the rest
 
 
 if __name__ == "__main__":
