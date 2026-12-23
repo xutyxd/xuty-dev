@@ -3,7 +3,9 @@
 # reconciles this file itself (clusters/homelab/kustomization.yaml includes bootstrap/flux-system):
 # changing the source or upgrading Flux is a commit, like everything else.
 #
-# The repository is public, so no credentials are needed to read it.
+# Source: the repository in the self-hosted Forgejo, read through its internal Service (no Cloudflare,
+# no token: the repository is public). On a clean install Forgejo does not exist yet: the first sync
+# comes from the GitHub mirror and Flux moves itself here (see README, "Bootstrap Flux").
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
@@ -14,7 +16,7 @@ spec:
   interval: 1m0s
   ref:
     branch: main
-  url: https://github.com/xutyxd/xuty-dev.git
+  url: http://forgejo-http.forgejo.svc.cluster.local:3000/xuty-lab/xuty-dev.git
 ---
 # Root Kustomization: applies the Flux Kustomizations of clusters/homelab, one per layer.
 apiVersion: kustomize.toolkit.fluxcd.io/v1

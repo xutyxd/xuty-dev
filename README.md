@@ -340,8 +340,9 @@ internal Service (`http://forgejo-http.forgejo.svc.cluster.local:3000`, no Cloud
 
 - **Login only through Ory.** Forgejo's authentication source `ory` is an OpenID Connect client of
   Hydra (`access/clients/forgejo.yaml`). Local sign-in and local registration are disabled. An
-  account is created on the first Ory login, named after the `preferred_username` claim, which the
-  identity UI fills with the Kratos trait `username`.
+  account is created on the first Ory login, named after the `nickname` claim of the ID token. The
+  identity UI fills `nickname` (and `preferred_username`, which Forgejo 15 does not read yet) with the
+  Kratos trait `username`, plus `email`, `email_verified` and `name`.
 - **New accounts are restricted**: they only see what they are given and cannot create repositories.
   Privileged users (administrator, unrestricted, owner of the organization) are declared in
   `infrastructure/forgejo/bootstrap/settings.json`.

@@ -105,7 +105,10 @@ spec:
 
         oauth2_client:
           ENABLE_AUTO_REGISTRATION: true
-          USERNAME: preferred_username # the identity UI puts traits.username in this claim
+          # Forgejo 15 does not support "preferred_username" here (it falls back to nickname with a
+          # warning). The identity UI puts traits.username in the "nickname" claim, and also in
+          # "preferred_username" for newer Forgejo versions.
+          USERNAME: nickname
           OPENID_CONNECT_SCOPES: email profile # "openid" is always added
           # Never link an Ory login to an existing local account (the only one is forgejo-admin).
           ACCOUNT_LINKING: disabled
