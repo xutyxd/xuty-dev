@@ -574,8 +574,8 @@ apply to `hostPath` volumes. The `spec` of a PVC is immutable: changing it means
 Its image, if it is built here: [Adding an image](#adding-an-image).
 
 1. Create `apps/<app>/` with `namespace.yaml`, a `kustomization.yaml` that uses `../base` with
-   `namePrefix: <app>-` and `labels` (`app: <app>`, `includeSelectors: true`), and patches for the
-   image and the ingress host.
+   `namePrefix: <app>-`, `labels` (`app: <app>`, `includeSelectors: true`), its image in `images`
+   (`name: app`), and a patch for the ingress host.
 2. Reference it in `apps/kustomization.yaml`.
 3. Commit: Flux deploys it.
 
@@ -604,7 +604,7 @@ Names get the prefix: the Service of `apps/xuty-dev` is `xuty-dev-app`. Use fina
 2. Forgejo in the cluster as the source of truth for Git (login through Ory), with a push
    mirror to GitHub. Done.
 3. Self-hosted container registry protected by Ory, Forgejo Actions with a shared BuildKit, image
-   automation. In progress.
+   automation. Done.
 4. Observability (VictoriaMetrics + Grafana with login through Ory) on static volumes.
 
 ## License

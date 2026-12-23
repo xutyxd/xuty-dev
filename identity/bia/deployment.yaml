@@ -27,8 +27,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: bia
-          # Docker Hub for now. It moves to the self-hosted registry (built by Forgejo Actions) later.
-          image: xutyxd/bia:1.0.0
+          image: bia # name and tag in kustomization.yaml, updated by Flux
           ports:
             - name: http
               containerPort: 4000
