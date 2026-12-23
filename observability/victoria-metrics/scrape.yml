@@ -1,0 +1,97 @@
+# What VictoriaMetrics visits, and how often. Same format as Prometheus.
+#
+# Kratos and Hydra are not here: they publish their metrics on the port of their admin API, and opening it to
+# this namespace would allow much more than reading metrics. Their traffic is measured by Traefik.
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  # CPU, memory, disk and network of every container, measured by the kubelet
+  - job_name: containers
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    kubernetes_sd_configs:
+      - role: node
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    metric_relabel_configs:
+      # Only what the dashboards use: the kubelet publishes several thousand series
+      - source_labels: [__name__]
+        regex: container_(cpu_usage_seconds_total|memory_working_set_bytes|network_(receive|transmit)_bytes_total|oom_events_total)
+        action: keep
+      # Without the sum of the pod (container="") and its pause container, which would count twice. The
+      # network has no container: it is per pod, and id="/" is the node.
+      - source_labels: [__name__, container]
+        regex: container_(cpu|memory|oom).*;
+        action: drop
+      - regex: (id|name|image)
+        action: labeldrop
+
+  # Pods found by namespace and by the name of their port
+  - job_name: traefik
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: [kube-system] }
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_name]
+        regex: traefik;metrics
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+    metric_relabel_configs:
+      # forgejo-forgejo-http-3000@kubernetes -> forgejo-forgejo-http
+      - source_labels: [service]
+        regex: (.+?)(-[0-9]+|-http)?@.+
+        target_label: service
+
+  - job_name: cloudflared
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: [cloudflared] }
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: metrics
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  - job_name: flux
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: [flux-system] }
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: http-prom
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        target_label: controller
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: gotk_.+|controller_runtime_reconcile_(errors_)?total|process_(cpu_seconds_total|resident_memory_bytes)
+        action: keep
+
+  # Fixed addresses
+  - job_name: node
+    static_configs:
+      - targets: [node-exporter:9100]
+  - job_name: kubernetes
+    honor_labels: true # namespace, pod... are those of the object, not those of the exporter
+    static_configs:
+      - targets: [kube-state-metrics:8080]
+  - job_name: postgres
+    static_configs:
+      - targets: [postgres-exporter.database.svc.cluster.local:9187]
+  - job_name: pipelines
+    scrape_interval: 1m
+    static_configs:
+      - targets: [pipelines-exporter:9000]
+  - job_name: observability
+    static_configs:
+      - targets: [localhost:8428, victoria-logs:9428, vlagent:9429, vmalert:8880, alertmanager:9093]
+    metric_relabel_configs:
+      # Enough to know that they are alive and what they use: they publish thousands of series about themselves
+      - source_labels: [__name__]
+        regex: process_(cpu_seconds_total|resident_memory_bytes)|vm_(rows|free_disk_space_bytes)|vl_(rows_ingested_total|data_size_bytes)|alertmanager_notifications(_failed)?_total
+        action: keep

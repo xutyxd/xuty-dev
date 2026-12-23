@@ -1,0 +1,116 @@
+# When to send an email. Same format as Prometheus. "for" is how long the condition has to last, so that a
+# peak or a restart does not wake anybody up. rules_test.yml checks them (README, "Alerts").
+groups:
+  - name: node
+    rules:
+      - alert: DiskAlmostFull
+        expr: 100 * (1 - node_filesystem_avail_bytes / node_filesystem_size_bytes) > 80
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $labels.mountpoint }} is {{ printf "%.0f" $value }} % full'
+          description: The volumes can grow while they are in use (README, "Storage").
+      - alert: MemoryLow
+        expr: 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Only {{ printf "%.0f" $value }} % of the memory of the node is free'
+          description: 'Who uses it: kubectl top pods -A --sort-by=memory'
+      - alert: BackupDiskMissing
+        expr: absent(node_filesystem_size_bytes{mountpoint="/srv/backup"}) and on () up{job="node"} == 1
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: The backup disk is not mounted
+          description: 'Check that the USB disk is plugged in, and then: sudo mount /srv/backup'
+
+  - name: cluster
+    rules:
+      # A container that starts and dies again and again, or that cannot even start (image, configuration)
+      - alert: CrashLooping
+        expr: |
+          sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[30m])) >= 3
+          or
+          sum by (namespace, pod, container) (kube_pod_container_status_waiting_reason{
+            reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError|CreateContainerError"}) > 0
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.pod }} does not stay up'
+          description: 'kubectl -n {{ $labels.namespace }} logs {{ $labels.pod }} -c {{ $labels.container }} --previous'
+      - alert: ServiceDown
+        expr: |
+          kube_deployment_status_replicas_unavailable > 0
+          or
+          kube_statefulset_replicas - kube_statefulset_status_replicas_ready > 0
+          or
+          kube_daemonset_status_number_unavailable > 0
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ or $labels.deployment $labels.statefulset $labels.daemonset }} is not available'
+          description: 'kubectl -n {{ $labels.namespace }} get pods, and kubectl describe the one that is not Ready.'
+      - alert: TunnelDown
+        expr: (sum(cloudflared_tunnel_ha_connections) or vector(0)) == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: The Cloudflare tunnel has no connections
+          description: 'Nothing of the domain can be reached. kubectl -n cloudflared logs deploy/cloudflared'
+      # Without this metric the rules above would stay silent
+      - alert: MetricsMissing
+        expr: up == 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'No metrics from {{ $labels.job }} ({{ $labels.instance }})'
+          description: The alerts that depend on them do not work until they come back.
+
+  - name: flux
+    rules:
+      - alert: FluxNotReady
+        expr: gotk_resource_info{ready!="True", suspended!="true"} == 1
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Flux cannot apply {{ $labels.customresource_kind }} {{ $labels.exported_namespace }}/{{ $labels.name }}'
+          description: '{{ $labels.reason }}. The previous version keeps running. Details: flux get all -A --status-selector ready=false'
+
+  - name: backup
+    rules:
+      # The most recent run is a failed one
+      - alert: BackupFailed
+        expr: |
+          max by (cronjob) (
+            label_replace(
+              kube_job_failed{namespace="backup", condition="true"} * on (namespace, job_name) kube_job_created,
+              "cronjob", "$1", "job_name", "(backup|verify)-.+")
+          )
+          > on (cronjob) group_left ()
+          (
+            max by (cronjob) (kube_cronjob_status_last_successful_time{namespace="backup"})
+            or
+            max by (cronjob) (kube_cronjob_created{namespace="backup"})
+          )
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ if eq $labels.cronjob "verify" }}The restore test of the backups{{ else }}The nightly backup{{ end }} has failed'
+          description: 'kubectl -n backup logs -l app.kubernetes.io/name={{ $labels.cronjob }} --all-containers'
+      # Nothing failed, but it did not run either (or never finished)
+      - alert: BackupTooOld
+        expr: |
+          (time() - (kube_cronjob_status_last_successful_time{namespace="backup", cronjob="backup"}
+            or kube_cronjob_created{namespace="backup", cronjob="backup"})) / 3600 > 26
+        labels: { severity: critical }
+        annotations:
+          summary: 'The last good backup is {{ printf "%.0f" $value }} hours old'
+          description: 'kubectl -n backup get cronjobs,jobs'
+      - alert: RestoreTestTooOld
+        expr: |
+          (time() - (kube_cronjob_status_last_successful_time{namespace="backup", cronjob="verify"}
+            or kube_cronjob_created{namespace="backup", cronjob="verify"})) / 86400 > 8
+        labels: { severity: warning }
+        annotations:
+          summary: 'Nobody has checked that the backups can be restored for {{ printf "%.0f" $value }} days'
+          description: 'kubectl -n backup get cronjobs,jobs'

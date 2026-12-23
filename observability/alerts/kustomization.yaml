@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observability
+resources:
+  - vmalert.yaml
+  - alertmanager.yaml
+
+# The generated names carry a hash of the content: a change restarts whoever uses it.
+configMapGenerator:
+  - name: alert-rules
+    files:
+      - rules.yml
+  - name: alertmanager-config
+    files:
+      - alertmanager.yml
+      - email.tmpl

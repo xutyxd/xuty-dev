@@ -40,6 +40,13 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: forgejo-runner
+        # State of the pipelines, for the dashboards (public API)
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pipelines-exporter
         # The bootstrap CronJob of this namespace (API calls)
         - podSelector:
             matchLabels:

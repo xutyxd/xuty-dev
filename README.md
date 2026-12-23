@@ -7,7 +7,8 @@ All traffic enters through a Cloudflare Tunnel, so no port is open on the router
 are committed encrypted with SOPS + age. Identity and permissions are delegated to the
 [Ory](https://www.ory.sh) suite: one source of truth for people and machines. The source of truth for
 Git is a self-hosted [Forgejo](https://forgejo.org) running in the same cluster; GitHub is a public
-mirror. Images are built in the cluster too, and stored in its own registry.
+mirror. Images are built in the cluster too, and stored in its own registry. It watches itself, and makes a
+backup every night.
 
 ## Philosophy
 
@@ -62,8 +63,9 @@ identity/                    Ory suite with HelmReleases: kratos, hydra (+maeste
 access/                      Resources that USE Ory: clients/ (Hydra OAuth2Clients) and one folder per protected
                              service with its Oathkeeper Rules and Keto permissions (registry/)
 infrastructure/              Platform services: cloudflared, coredns, forgejo (Git server + bootstrap CronJob),
-                             registry, buildkit, forgejo-runner, image-automation
+                             registry, buildkit, forgejo-runner, image-automation, traefik (settings only)
 backup/                      Nightly backups, weekly restore test and the restore job
+observability/               Metrics, logs, dashboards and alerts: VictoriaMetrics, VictoriaLogs, Grafana, Alertmanager
 apps/                        base/ (generic Deployment/Service/Ingress) + one folder per app
 actions/                     Steps shared by the pipelines of every repository (Forgejo Actions)
 secrets/<namespace>/         Kubernetes Secrets encrypted with SOPS (one file per Secret)
@@ -80,6 +82,7 @@ that use them.
 prerequisites ──> database ──> identity ──> access
 prerequisites ──> backup
 infrastructure ──> apps
+observability
 ```
 
 - **`dependsOn` and `healthChecks` only work between Flux Kustomizations.** Inside one Kustomization
@@ -92,6 +95,7 @@ infrastructure ──> apps
 - **CRDs installed by a HelmRelease.** `access` holds Oathkeeper `Rule` resources, whose CRD is
   installed by the identity HelmReleases: in the same Kustomization the dry-run would fail.
 - **Independent lifecycles.** Rebuilding Ory never drags Postgres or the tunnel with it.
+- **`observability` waits for nobody**: it is what tells you that the others fail.
 
 ### Values of the cluster in one place
 
@@ -118,6 +122,11 @@ the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`.
 | BuildKit | v0.35.2 | Builds the images, amd64 and arm64 (QEMU). |
 | Distribution | 3.1.5 | Container registry, access controlled by Ory. |
 | restic | 0.20.0 | Backups: encrypted, deduplicated. |
+| VictoriaMetrics + vmalert | v1.159.0 | Metrics (it collects them itself) and alert rules. |
+| VictoriaLogs + vlagent | v1.56.0 | Logs of every container. |
+| Alertmanager | v0.35.1 | Emails of the alerts. |
+| Grafana | 13.4.1 | Dashboards, login through Ory. |
+| node-exporter, kube-state-metrics, postgres-exporter | v1.13.1, v2.21.0, v0.21.1 | State of the node, of Kubernetes and Flux, of Postgres. |
 
 Images and charts are always pinned to an exact version, never `latest`.
 
@@ -151,7 +160,14 @@ sudo mkdir -p /srv/database/postgres && sudo chown 70:70 /srv/database/postgres
 
 Same steps for Forgejo, with a 50G volume at `/srv/forgejo` and its data folder owned by the user of
 the rootless image (UID/GID 1000): `sudo mkdir -p /srv/forgejo/data && sudo chown 1000:1000 /srv/forgejo/data`.
-And for the registry, 50G at `/srv/registry`, with `/srv/registry/data` also owned by 1000:1000.
+For the registry, 50G at `/srv/registry`, with `/srv/registry/data` also owned by 1000:1000. And for
+observability, 50G at `/srv/observability` with one folder per service (Grafana runs as 472):
+
+```bash
+sudo mkdir -p /srv/observability/metrics /srv/observability/logs /srv/observability/grafana
+sudo chown 1000:1000 /srv/observability/metrics /srv/observability/logs
+sudo chown 472:472 /srv/observability/grafana
+```
 
 The backups go to another disk, a USB one here, so that they survive the disk of the node. `mkfs.ext4` erases
 it: check the device with `lsblk` first, and **skip it if the disk already holds backups**, mount it only.
@@ -266,6 +282,16 @@ PASSWORD="$(openssl rand -hex 32)"
 ./sops-secret.sh -n flux-bot -N flux-system -l username=flux-bot -l password="$PASSWORD"
 unset PASSWORD
 
+# Role of Postgres that only reads statistics
+./sops-secret.sh -n postgres-metrics -N database -l METRICS_PASSWORD="$(openssl rand -hex 32)"
+
+# OAuth2 client of Grafana: like the one of Forgejo, the same credentials in two Secrets
+CLIENT_SECRET="$(openssl rand -hex 32)"
+./sops-secret.sh -n hydra-client-grafana -N identity -l CLIENT_ID=grafana -l CLIENT_SECRET="$CLIENT_SECRET"
+./sops-secret.sh -n grafana-oauth -N observability -l client_id=grafana -l client_secret="$CLIENT_SECRET" \
+  -l secret_key="$(openssl rand -hex 32)"
+unset CLIENT_SECRET
+
 # Password that encrypts the backups
 ./sops-secret.sh -n restic -N backup -l RESTIC_PASSWORD="$(openssl rand -hex 32)"
 
@@ -313,9 +339,12 @@ not end up in the shell history:
 umask 077
 printf 'KRATOS_SMTP=%s\n' 'smtps://resend:re_...@smtp.resend.com:465' > /tmp/smtp.env
 ./sops-secret.sh -n kratos-smtp -N identity --env-file /tmp/smtp.env
+# The same key, without the rest of the URL, for the emails of the alerts
+printf 'password=%s\n' 're_...' > /tmp/alerts.env
+./sops-secret.sh -n alertmanager-smtp -N observability --env-file /tmp/alerts.env
 printf 'CLOUDFLARE_TOKEN=%s\n' 'eyJhIjoi...' > /tmp/tunnel.env
 ./sops-secret.sh -n cloudflared-credentials -N cloudflared --env-file /tmp/tunnel.env
-shred -u /tmp/smtp.env /tmp/tunnel.env
+shred -u /tmp/smtp.env /tmp/alerts.env /tmp/tunnel.env
 ```
 
 Change a value later without ever writing the file in plain text:
@@ -649,6 +678,70 @@ them by hand when everything is fine.
 (`age -d -o age.key /srv/backup/keys/age.key.age`), follow the [installation](#installation) with the secrets
 that are already in Git, and once every layer is Ready restore as above.
 
+## Observability
+
+[Victoria](https://victoriametrics.com) stores the metrics and the logs: it speaks the same language as
+Prometheus with much less memory. Only Grafana is exposed, at `grafana.<domain>`.
+
+- **Who can enter**: the usernames of Ory listed in `role_attribute_path` (`observability/grafana/grafana.ini`),
+  as administrators. Any other account is rejected. There is no local user or password.
+- **How long it is kept**: `observability/retention.env`. 90 days of metrics and 30 of logs.
+- **Dashboards** are JSON files in `observability/grafana/dashboards`. To change one: edit it in Grafana,
+  export its JSON and replace the file. Grafana does not save changes that are not in Git.
+
+| Dashboard | What it shows |
+| --- | --- |
+| Homelab Overview | Home page: alerts, node, cluster, Traefik and tunnel |
+| Visits | Who visits the websites, on a map, by domain |
+| Deployments | Pipelines, what Flux applied and what it could not |
+| Data | Backups, Postgres and the space of each volume |
+
+If Ory or Grafana fail, metrics and logs can still be read from the node, or through an SSH tunnel
+(`ssh -L 8428:127.0.0.1:8428 -L 9428:127.0.0.1:9428 <user>@<node>`):
+
+```bash
+kubectl -n observability port-forward svc/victoria-metrics 8428   # http://127.0.0.1:8428/vmui
+kubectl -n observability port-forward svc/victoria-logs 9428      # http://127.0.0.1:9428/select/vmui
+```
+
+### Visits
+
+Nothing is added to the websites: no scripts, no cookies. Traefik writes one line per request
+(`infrastructure/traefik`), without the query string, and Cloudflare tells it where the visitor is. A visit is
+a page that was served, so images, scripts and errors do not count.
+
+Two settings of the Cloudflare dashboard, in the domain:
+
+1. *Rules → Settings → Managed Transforms → Add visitor location headers*: city and coordinates. Without it
+   there is only the country, and the map is empty.
+2. Optional. *Rules → Create rule → Request Header Transform Rule*: when `(cf.client.bot)`, set static the
+   header `X-Verified-Bot` to `true`. It marks the crawlers that Cloudflare has verified.
+
+A visitor is a crawler if Cloudflare says so or if its `User-Agent` admits it. One that pretends to be a
+browser counts as a person: the table "Addresses with most errors" helps to find them, because they usually ask
+for pages that do not exist.
+
+The IP address is personal data. It is only in the logs, so it is deleted with them. To stop storing it, remove
+`Cf-Connecting-Ip` from `infrastructure/traefik/helmchartconfig.yaml`: only the count of different visitors
+is lost.
+
+### Alerts
+
+They arrive at `alerts@<domain>` (`observability/alerts/alertmanager.yml`): one email when something fails, a
+reminder every 24 hours and another email when it is solved. The rules are in `observability/alerts/rules.yml`:
+
+| About | When |
+| --- | --- |
+| Node | A disk over 80 %, less than 10 % of memory free, the backup disk is not mounted |
+| Cluster | A container that does not stay up, a service that is not available, the tunnel without connections, metrics that stop arriving |
+| Flux | Something in Git that cannot be applied |
+| Backups | A failed one, more than 26 hours without a good one, more than 8 days without a restore test |
+
+`rules_test.yml` holds their tests; its first lines say how to run them.
+
+If the whole node is down nobody is left to send the email. Cloudflare can: *Notifications → Add → Tunnel Health
+Alert*, in the account.
+
 ## Storage
 
 Each service with data uses a static `hostPath` PersistentVolume declared in Git
@@ -698,7 +791,7 @@ Names get the prefix: the Service of `apps/xuty-dev` is `xuty-dev-app`. Use fina
 3. Self-hosted container registry protected by Ory, Forgejo Actions with a shared BuildKit, image
    automation. Done.
 4. Nightly backups on another disk, with a weekly restore test. Done.
-5. Observability (VictoriaMetrics + Grafana with login through Ory) on static volumes.
+5. Observability (VictoriaMetrics + Grafana with login through Ory) on static volumes. Done.
 
 ## License
 

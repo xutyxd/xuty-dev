@@ -1,0 +1,39 @@
+# Settings for the Traefik that k3s installs (it merges these values with its own). A change restarts it.
+#
+# Access log: one JSON line per request, which ends up in VictoriaLogs and feeds the "Visits" dashboard.
+# Only the fields below are written. The query string never is: it carries login codes and tokens.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    accessLog:
+      enabled: true
+      format: json
+      fields:
+        defaultMode: drop
+        names:
+          RequestHost: keep
+          RequestMethod: keep
+          RequestPath: keep
+          DownstreamStatus: keep
+          DownstreamContentSize: keep
+          Duration: keep
+          ServiceName: keep
+        queryParameters:
+          defaultMode: drop
+        headers:
+          defaultMode: drop
+          names:
+            Content-Type: keep # tells pages from images, scripts...
+            User-Agent: keep
+            # Added by Cloudflare. City and coordinates: Rules > Settings > Managed Transforms > "Add visitor
+            # location headers". Requests from inside the cluster do not have them.
+            Cf-Ipcountry: keep
+            Cf-Ipcity: keep
+            Cf-Iplatitude: keep
+            Cf-Iplongitude: keep
+            Cf-Connecting-Ip: keep # personal data: deleted with the logs (observability/retention.env)
+            X-Verified-Bot: keep # crawlers that Cloudflare recognizes (README, "Visits")

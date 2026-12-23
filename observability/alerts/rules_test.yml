@@ -1,0 +1,123 @@
+# Unit tests of rules.yml. They are not deployed. To run them, from the root of the repository:
+#   docker run --rm -v "$PWD/observability/alerts:/rules:ro" victoriametrics/vmalert-tool:v1.159.0 \
+#     unittest --disableAlertgroupLabel --files=/rules/rules_test.yml
+#
+# Time 0 of the tests is 2000-01-01 (946684800), which matters for the metrics that hold a date.
+rule_files:
+  - rules.yml
+evaluation_interval: 1m
+
+tests:
+  - name: healthy node, cluster and backups
+    interval: 1m
+    input_series:
+      - { series: 'node_filesystem_size_bytes{mountpoint="/srv/backup"}', values: 100x2000 }
+      - { series: 'node_filesystem_avail_bytes{mountpoint="/srv/backup"}', values: 21x2000 }
+      - { series: node_memory_MemTotal_bytes, values: 100x2000 }
+      - { series: node_memory_MemAvailable_bytes, values: 11x2000 }
+      - { series: 'up{job="node", instance="node-exporter:9100"}', values: 1x2000 }
+      - { series: 'cloudflared_tunnel_ha_connections{pod="a"}', values: 0x2000 }
+      - { series: 'cloudflared_tunnel_ha_connections{pod="b"}', values: 4x2000 }
+      - { series: 'kube_pod_container_status_restarts_total{namespace="n", pod="p", container="c"}', values: 0x600 1x600 2x800 }
+      - { series: 'kube_deployment_status_replicas_unavailable{namespace="n", deployment="d"}', values: 0x1000 1x10 0x990 }
+      - { series: 'gotk_resource_info{customresource_kind="Kustomization", exported_namespace="flux-system", name="apps", ready="True"}', values: 1x2000 }
+      - { series: 'gotk_resource_info{customresource_kind="ImagePolicy", exported_namespace="flux-system", name="x", ready="False", suspended="true"}', values: 1x2000 }
+      # A failed run, and a good one after it
+      - { series: 'kube_cronjob_created{namespace="backup", cronjob="backup"}', values: 946684800x2000 }
+      - { series: 'kube_cronjob_status_last_successful_time{namespace="backup", cronjob="backup"}', values: _x100 946690800x1900 }
+      - { series: 'kube_job_failed{namespace="backup", job_name="backup-1", condition="true"}', values: 1x2000 }
+      - { series: 'kube_job_created{namespace="backup", job_name="backup-1"}', values: 946687800x2000 }
+    alert_rule_test:
+      - { eval_time: 25h, alertname: DiskAlmostFull }
+      - { eval_time: 25h, alertname: MemoryLow }
+      - { eval_time: 25h, alertname: BackupDiskMissing }
+      - { eval_time: 25h, alertname: CrashLooping }
+      - { eval_time: 1008m, alertname: ServiceDown }
+      - { eval_time: 25h, alertname: ServiceDown }
+      - { eval_time: 25h, alertname: TunnelDown }
+      - { eval_time: 25h, alertname: FluxNotReady }
+      - { eval_time: 25h, alertname: BackupFailed }
+      - { eval_time: 25h, alertname: BackupTooOld }
+      - { eval_time: 25h, alertname: RestoreTestTooOld }
+
+  - name: everything goes wrong
+    interval: 1m
+    input_series:
+      - { series: 'node_filesystem_size_bytes{mountpoint="/"}', values: 100x2000 }
+      - { series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: 19x2000 }
+      - { series: node_memory_MemTotal_bytes, values: 100x2000 }
+      - { series: node_memory_MemAvailable_bytes, values: 9x2000 }
+      - { series: 'up{job="node", instance="node-exporter:9100"}', values: 1x2000 }
+      - { series: 'up{job="postgres", instance="p:9187"}', values: 0x2000 }
+      - { series: 'kube_pod_container_status_restarts_total{namespace="n", pod="p", container="c"}', values: 0+1x2000 }
+      - { series: 'kube_pod_container_status_waiting_reason{namespace="n", pod="q", container="c", reason="ImagePullBackOff"}', values: 1x2000 }
+      - { series: 'kube_statefulset_replicas{namespace="database", statefulset="postgres"}', values: 1x2000 }
+      - { series: 'kube_statefulset_status_replicas_ready{namespace="database", statefulset="postgres"}', values: 0x2000 }
+      - { series: 'gotk_resource_info{customresource_kind="Kustomization", exported_namespace="flux-system", name="apps", ready="False", reason="BuildFailed"}', values: 1x2000 }
+      # Two failed runs after a good one
+      - { series: 'kube_cronjob_created{namespace="backup", cronjob="backup"}', values: 946684800x2000 }
+      - { series: 'kube_cronjob_status_last_successful_time{namespace="backup", cronjob="backup"}', values: 946685800x2000 }
+      - { series: 'kube_job_failed{namespace="backup", job_name="backup-1", condition="true"}', values: 1x2000 }
+      - { series: 'kube_job_created{namespace="backup", job_name="backup-1"}', values: 946687800x2000 }
+      - { series: 'kube_job_failed{namespace="backup", job_name="backup-2", condition="true"}', values: 1x2000 }
+      - { series: 'kube_job_created{namespace="backup", job_name="backup-2"}', values: 946688800x2000 }
+      # The restore test failed and never worked
+      - { series: 'kube_cronjob_created{namespace="backup", cronjob="verify"}', values: 946684800x2000 }
+      - { series: 'kube_job_failed{namespace="backup", job_name="verify-1", condition="true"}', values: 1x2000 }
+      - { series: 'kube_job_created{namespace="backup", job_name="verify-1"}', values: 946687800x2000 }
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels: { severity: warning, mountpoint: / }
+            exp_annotations: { summary: / is 81 % full, description: 'The volumes can grow while they are in use (README, "Storage").' }
+      - eval_time: 1h
+        alertname: MemoryLow
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: Only 9 % of the memory of the node is free, description: 'Who uses it: kubectl top pods -A --sort-by=memory' }
+      - eval_time: 1h
+        alertname: BackupDiskMissing
+        exp_alerts:
+          - exp_labels: { severity: critical, mountpoint: /srv/backup }
+            exp_annotations: { summary: The backup disk is not mounted, description: 'Check that the USB disk is plugged in, and then: sudo mount /srv/backup' }
+      - eval_time: 1h
+        alertname: CrashLooping
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: n, pod: p, container: c }
+            exp_annotations: { summary: n/p does not stay up, description: kubectl -n n logs p -c c --previous }
+          - exp_labels: { severity: critical, namespace: n, pod: q, container: c }
+            exp_annotations: { summary: n/q does not stay up, description: kubectl -n n logs q -c c --previous }
+      - eval_time: 1h
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: database, statefulset: postgres }
+            exp_annotations: { summary: database/postgres is not available, description: 'kubectl -n database get pods, and kubectl describe the one that is not Ready.' }
+      - eval_time: 1h
+        alertname: TunnelDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: The Cloudflare tunnel has no connections, description: 'Nothing of the domain can be reached. kubectl -n cloudflared logs deploy/cloudflared' }
+      - eval_time: 1h
+        alertname: MetricsMissing
+        exp_alerts:
+          - exp_labels: { severity: warning, job: postgres, instance: 'p:9187' }
+            exp_annotations: { summary: 'No metrics from postgres (p:9187)', description: The alerts that depend on them do not work until they come back. }
+      - eval_time: 1h
+        alertname: FluxNotReady
+        exp_alerts:
+          - exp_labels: { severity: critical, customresource_kind: Kustomization, exported_namespace: flux-system, name: apps, ready: "False", reason: BuildFailed }
+            exp_annotations: { summary: Flux cannot apply Kustomization flux-system/apps, description: 'BuildFailed. The previous version keeps running. Details: flux get all -A --status-selector ready=false' }
+      - eval_time: 1h
+        alertname: BackupFailed
+        exp_alerts:
+          - exp_labels: { severity: critical, cronjob: backup }
+            exp_annotations: { summary: The nightly backup has failed, description: 'kubectl -n backup logs -l app.kubernetes.io/name=backup --all-containers' }
+          - exp_labels: { severity: critical, cronjob: verify }
+            exp_annotations: { summary: The restore test of the backups has failed, description: 'kubectl -n backup logs -l app.kubernetes.io/name=verify --all-containers' }
+      - { eval_time: 26h, alertname: BackupTooOld }
+      - eval_time: 27h
+        alertname: BackupTooOld
+        exp_alerts:
+          - exp_labels: { severity: critical, namespace: backup, cronjob: backup }
+            exp_annotations: { summary: The last good backup is 27 hours old, description: 'kubectl -n backup get cronjobs,jobs' }

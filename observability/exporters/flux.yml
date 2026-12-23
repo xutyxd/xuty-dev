@@ -1,0 +1,158 @@
+# Metric gotk_resource_info: one series per object of Flux, always 1, with its state in the labels. "ready" is
+# True, False or Unknown. Flux publishes how long it takes, but not whether each object is fine.
+#
+# HelmRepository is missing on purpose: those of type "oci" have no state. If one fails, its HelmChart does.
+kind: CustomResourceStateMetrics
+spec:
+  resources:
+    - groupVersionKind:
+        group: kustomize.toolkit.fluxcd.io
+        version: v1
+        kind: Kustomization
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: State of an object of Flux
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            exported_namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            reason: [status, conditions, "[type=Ready]", reason]
+            suspended: [spec, suspend]
+            revision: [status, lastAppliedRevision]
+    - groupVersionKind:
+        group: helm.toolkit.fluxcd.io
+        version: v2
+        kind: HelmRelease
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: State of an object of Flux
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            exported_namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            reason: [status, conditions, "[type=Ready]", reason]
+            suspended: [spec, suspend]
+            revision: [status, history, "0", chartVersion]
+    - groupVersionKind:
+        group: source.toolkit.fluxcd.io
+        version: v1
+        kind: GitRepository
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: State of an object of Flux
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            exported_namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            reason: [status, conditions, "[type=Ready]", reason]
+            suspended: [spec, suspend]
+            revision: [status, artifact, revision]
+    - groupVersionKind:
+        group: source.toolkit.fluxcd.io
+        version: v1
+        kind: HelmChart
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: State of an object of Flux
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            exported_namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            reason: [status, conditions, "[type=Ready]", reason]
+            suspended: [spec, suspend]
+            revision: [status, artifact, revision]
+    - groupVersionKind:
+        group: source.toolkit.fluxcd.io
+        version: v1
+        kind: OCIRepository
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: State of an object of Flux
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            exported_namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            reason: [status, conditions, "[type=Ready]", reason]
+            suspended: [spec, suspend]
+            revision: [status, artifact, revision]
+    - groupVersionKind:
+        group: image.toolkit.fluxcd.io
+        version: v1
+        kind: ImageRepository
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: State of an object of Flux
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            exported_namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            reason: [status, conditions, "[type=Ready]", reason]
+            suspended: [spec, suspend]
+    - groupVersionKind:
+        group: image.toolkit.fluxcd.io
+        version: v1
+        kind: ImagePolicy
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: State of an object of Flux
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            exported_namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            reason: [status, conditions, "[type=Ready]", reason]
+            suspended: [spec, suspend]
+            revision: [status, latestRef, tag]
+    - groupVersionKind:
+        group: image.toolkit.fluxcd.io
+        version: v1
+        kind: ImageUpdateAutomation
+      metricNamePrefix: gotk
+      metrics:
+        - name: resource_info
+          help: State of an object of Flux
+          each:
+            type: Info
+            info:
+              labelsFromPath:
+                name: [metadata, name]
+          labelsFromPath:
+            exported_namespace: [metadata, namespace]
+            ready: [status, conditions, "[type=Ready]", status]
+            reason: [status, conditions, "[type=Ready]", reason]
+            suspended: [spec, suspend]
+            revision: [status, lastPushCommit]

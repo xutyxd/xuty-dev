@@ -1,0 +1,68 @@
+# Reads the logs of every container of the node and sends them to VictoriaLogs. JSON lines become fields that
+# can be searched. If VictoriaLogs is down they wait on disk, and a restart continues where it was.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: vlagent
+  namespace: observability
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vlagent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vlagent
+    spec:
+      serviceAccountName: vlagent
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 0 # the log files belong to root; without any capability and read-only
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vlagent
+          image: victoriametrics/vlagent:v1.56.0
+          args:
+            - -kubernetesCollector
+            - -kubernetesCollector.includePodLabels=false
+            # The first one that is not empty. RequestPath: the access log of Traefik has no message
+            - -kubernetesCollector.msgField=msg,message,_msg,RequestPath
+            - -kubernetesCollector.timeField=time,ts,timestamp
+            - -tmpDataPath=/data
+            - -remoteWrite.url=http://victoria-logs:9428/insert/native
+            - -remoteWrite.maxDiskUsagePerURL=1GiB
+          ports:
+            - name: http
+              containerPort: 9429
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: logs
+              mountPath: /var/log
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: logs
+          hostPath:
+            path: /var/log
+            type: Directory
+        - name: data # how far each file has been read
+          hostPath:
+            path: /var/lib/vlagent
+            type: DirectoryOrCreate

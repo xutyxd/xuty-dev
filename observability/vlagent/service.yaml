@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: vlagent
+  namespace: observability
+spec:
+  selector:
+    app.kubernetes.io/name: vlagent
+  ports:
+    - name: http
+      port: 9429
+      targetPort: http

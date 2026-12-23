@@ -9,6 +9,7 @@ resources:
   - oathkeeper-sentinel-rule.yaml # keeps Oathkeeper Ready while no service is protected
   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
   - ../secrets/identity/hydra-client-forgejo.yaml # CLIENT_ID, CLIENT_SECRET of the Forgejo client
+  - ../secrets/identity/hydra-client-grafana.yaml
   - ../secrets/identity/hydra-client-ci-xuty.dev.yaml
   - ../secrets/identity/hydra-client-ci-bia.yaml
   - ../secrets/identity/hydra-client-pull-xuty-dev.yaml

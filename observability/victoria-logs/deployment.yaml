@@ -1,0 +1,71 @@
+# VictoriaLogs: stores the logs that vlagent sends and searches them. Without Grafana:
+# kubectl -n observability port-forward svc/victoria-logs 9428, and http://localhost:9428/select/vmui
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: victoria-logs
+  namespace: observability
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # one writer on the volume
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: victoria-logs
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: victoria-logs
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: victoria-logs
+          image: victoriametrics/victoria-logs:v1.56.0
+          args:
+            - -storageDataPath=/data
+            - -retentionPeriod=$(LOGS_RETENTION)
+            - -retention.maxDiskSpaceUsageBytes=$(LOGS_MAX_SIZE)
+            - -storage.minFreeDiskSpaceBytes=2GiB # stops writing before filling the volume
+          envFrom:
+            - configMapRef:
+                name: retention
+          ports:
+            - name: http
+              containerPort: 9428
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: victoria-logs-data

@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - cloudflared
+  - traefik          # access log of the Traefik of k3s
   - coredns          # registry.<domain> stays inside the cluster
   - forgejo
   - registry

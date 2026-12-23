@@ -1,0 +1,144 @@
+# Metrics of Postgres. It lives in this layer, and not in observability, because the init container needs the
+# superuser once: it creates the role "metrics", which can read the statistics but no table.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-exporter
+  namespace: database
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres-exporter
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: role
+          image: postgres:17.12-alpine
+          # Every start: a change of the password in the Secret only needs a restart of this Deployment
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              i=0
+              until pg_isready -q -t 3; do
+                i=$((i + 1)); [ "$i" -lt 30 ] || { echo "Postgres does not answer"; exit 1; }
+                sleep 2
+              done
+              psql -v ON_ERROR_STOP=1 -q <<'SQL'
+              \getenv password METRICS_PASSWORD
+              SELECT 'CREATE ROLE metrics LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'metrics') \gexec
+              ALTER ROLE metrics PASSWORD :'password' CONNECTION LIMIT 5;
+              GRANT pg_monitor TO metrics;
+              SQL
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGUSER
+              value: postgres
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: METRICS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-metrics
+                  key: METRICS_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: tmp # the shell writes the here-document there
+              mountPath: /tmp
+      containers:
+        - name: postgres-exporter
+          image: prometheuscommunity/postgres-exporter:v0.21.1
+          env:
+            - name: DATA_SOURCE_URI
+              value: postgres:5432/postgres?sslmode=disable
+            - name: DATA_SOURCE_USER
+              value: metrics
+            - name: DATA_SOURCE_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-metrics
+                  key: METRICS_PASSWORD
+          ports:
+            - name: http
+              containerPort: 9187
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-exporter
+  namespace: database
+spec:
+  selector:
+    app.kubernetes.io/name: postgres-exporter
+  ports:
+    - name: http
+      port: 9187
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-exporter
+  namespace: database
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres-exporter
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: victoria-metrics
+      ports:
+        - protocol: TCP
+          port: 9187

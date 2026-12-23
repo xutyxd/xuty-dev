@@ -1,0 +1,20 @@
+# Static PersistentVolume on the logical volume of observability (README, "Prepare the node").
+# Prerequisite on the node (fsGroup does not apply to hostPath):
+#   sudo mkdir -p /srv/observability/logs && sudo chown 1000:1000 /srv/observability/logs
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: victoria-logs-data
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef: # reserved for this PVC only
+    namespace: observability
+    name: victoria-logs-data
+  hostPath:
+    path: /srv/observability/logs
+    type: Directory # fails instead of creating a root-owned folder if the prerequisite is missing

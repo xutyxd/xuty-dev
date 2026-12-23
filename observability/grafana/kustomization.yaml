@@ -1,0 +1,28 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observability
+resources:
+  - pv.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+
+configMapGenerator:
+  # The generated name carries a hash of the content: a change restarts Grafana.
+  - name: grafana-config
+    files:
+      - grafana.ini
+      - datasources.yml
+      - dashboards.yml
+  # Without hash: a changed dashboard appears on its own in a minute or two, without a restart
+  - name: grafana-dashboards
+    files:
+      - dashboards/overview.json
+      - dashboards/visits.json
+      - dashboards/deployments.json
+      - dashboards/data.json
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled # Grafana has its own variables

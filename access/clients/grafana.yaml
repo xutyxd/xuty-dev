@@ -1,0 +1,25 @@
+# Hydra client of Grafana: people log in to grafana.<domain> with Ory, like in Forgejo (forgejo.yaml).
+# Who may enter is decided by Grafana (observability/grafana/grafana.ini, role_attribute_path).
+# Grafana reads the same credentials from secrets/observability/grafana-oauth.yaml.
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: grafana
+  namespace: identity
+spec:
+  clientName: Grafana
+  grantTypes:
+    - authorization_code
+    - refresh_token
+  responseTypes:
+    - code
+  scope: openid offline_access email profile
+  redirectUris:
+    - https://grafana.${BASE_DOMAIN}/login/generic_oauth
+  postLogoutRedirectUris:
+    - https://grafana.${BASE_DOMAIN}/
+  tokenEndpointAuthMethod: client_secret_basic
+  # First-party application: Bia does not ask the user to grant consent.
+  skipConsent: true
+  skipLogoutConsent: true
+  secretName: hydra-client-grafana

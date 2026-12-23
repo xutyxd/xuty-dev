@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observability
+resources:
+  - node-exporter.yaml
+  - kube-state-metrics.yaml
+  - pipelines-exporter.yaml
+
+# The generated names carry a hash of the content: a change restarts the exporter.
+configMapGenerator:
+  - name: kube-state-metrics-flux
+    files:
+      - flux.yml
+  - name: pipelines-exporter
+    files:
+      - pipelines_exporter.py

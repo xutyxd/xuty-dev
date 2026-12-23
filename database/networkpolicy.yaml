@@ -18,6 +18,10 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: backup
+        # Statistics (postgres-exporter.yaml)
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres-exporter
       ports:
         - protocol: TCP
           port: 5432

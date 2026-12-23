@@ -1,0 +1,20 @@
+# Static PersistentVolume on the logical volume of observability (README, "Prepare the node").
+# Prerequisite on the node (fsGroup does not apply to hostPath):
+#   sudo mkdir -p /srv/observability/metrics && sudo chown 1000:1000 /srv/observability/metrics
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: victoria-metrics-data
+spec:
+  capacity:
+    storage: 25Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef: # reserved for this PVC only
+    namespace: observability
+    name: victoria-metrics-data
+  hostPath:
+    path: /srv/observability/metrics
+    type: Directory # fails instead of creating a root-owned folder if the prerequisite is missing

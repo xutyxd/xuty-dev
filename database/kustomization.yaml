@@ -10,4 +10,6 @@ resources:
   - statefulset.yaml
   - service.yaml
   - networkpolicy.yaml
+  - postgres-exporter.yaml
   - ../secrets/database/postgres-credentials.yaml # POSTGRES_PASSWORD (superuser)
+  - ../secrets/database/postgres-metrics.yaml     # METRICS_PASSWORD (role "metrics", only statistics)

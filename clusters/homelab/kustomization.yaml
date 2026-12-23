@@ -11,5 +11,6 @@ resources:
   - identity.yaml
   - access.yaml
   - backup.yaml
+  - observability.yaml
   - infrastructure.yaml
   - apps.yaml

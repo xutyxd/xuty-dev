@@ -1,0 +1,1533 @@
+{
+  "uid": "visits",
+  "title": "Visits",
+  "description": "Who visits the websites, from where and what they look at. From the access log of Traefik",
+  "tags": [
+    "homelab"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 42,
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "Domain",
+        "hide": 0,
+        "skipUrlSync": false,
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "logs"
+        },
+        "query": {
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery",
+          "type": "fieldValue",
+          "field": "RequestHost",
+          "query": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" ",
+          "limit": 100
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allowCustomValue": false,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [],
+        "regex": ""
+      },
+      {
+        "name": "visitor",
+        "label": "Visitors",
+        "hide": 0,
+        "skipUrlSync": false,
+        "type": "custom",
+        "query": "People : person, Crawlers : crawler",
+        "multi": true,
+        "includeAll": false,
+        "current": {
+          "text": [
+            "People"
+          ],
+          "value": [
+            "person"
+          ]
+        },
+        "options": [
+          {
+            "text": "People",
+            "value": "person",
+            "selected": true
+          },
+          {
+            "text": "Crawlers",
+            "value": "crawler",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Dashboards",
+      "tags": [
+        "homelab"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "targetBlank": false,
+      "icon": "external link",
+      "url": "",
+      "tooltip": ""
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "type": "stat",
+      "title": "Pages seen",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | stats count() visits",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 2,
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "type": "stat",
+      "title": "Visitors",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | stats count_uniq(ip) visitors",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "description": "Different IP addresses"
+    },
+    {
+      "id": 3,
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "type": "stat",
+      "title": "Countries",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | filter -country:in(\"XX\",\"T1\") | stats count_uniq(country) countries",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 4,
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "type": "stat",
+      "title": "Domains",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | stats count_uniq(RequestHost) domains",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 17
+      },
+      "type": "geomap",
+      "title": "Where they come from",
+      "description": "Position of the city according to Cloudflare: approximate. Empty without the Managed Transform \"Add visitor location headers\".",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | filter lat:* | stats by (city, country, lat, lon) count() pages, count_uniq(ip) visitors",
+          "queryType": "stats"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "fields": {},
+            "conversions": [
+              {
+                "targetField": "lat",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "lon",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "city": 0,
+              "country": 1,
+              "pages": 2,
+              "visitors": 3,
+              "lat": 4,
+              "lon": 5
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#338ced",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "custom": {
+            "hideFrom": {
+              "tooltip": false,
+              "viz": false,
+              "legend": false
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(lat|lon)$/"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "tooltip": true,
+                  "viz": false,
+                  "legend": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "view": {
+          "allLayers": true,
+          "id": "coords",
+          "lat": 28,
+          "lon": 8,
+          "zoom": 2.1
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": false,
+          "showAttribution": true,
+          "showScale": false,
+          "showMeasure": false,
+          "showDebug": false
+        },
+        "tooltip": {
+          "mode": "details"
+        },
+        "basemap": {
+          "type": "geojson",
+          "name": "World",
+          "config": {
+            "src": "public/maps/countries.geojson",
+            "rules": [],
+            "style": {
+              "color": {
+                "fixed": "#3a4048"
+              },
+              "opacity": 0.55,
+              "lineWidth": 1,
+              "size": {
+                "fixed": 5,
+                "min": 2,
+                "max": 15
+              },
+              "rotation": {
+                "fixed": 0,
+                "mode": "mod",
+                "min": -360,
+                "max": 360
+              },
+              "symbol": {
+                "mode": "fixed",
+                "fixed": "img/icons/marker/circle.svg"
+              },
+              "textConfig": {
+                "fontSize": 12,
+                "offsetX": 0,
+                "offsetY": 0,
+                "textAlign": "center",
+                "textBaseline": "middle"
+              }
+            }
+          }
+        },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "Visits",
+            "tooltip": true,
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "color": {
+                  "fixed": "#338ced"
+                },
+                "opacity": 0.55,
+                "size": {
+                  "field": "pages",
+                  "fixed": 6,
+                  "min": 5,
+                  "max": 30
+                },
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                },
+                "lineWidth": 1,
+                "rotation": {
+                  "fixed": 0,
+                  "mode": "mod",
+                  "min": -360,
+                  "max": 360
+                },
+                "textConfig": {
+                  "fontSize": 12,
+                  "offsetX": 0,
+                  "offsetY": 0,
+                  "textAlign": "center",
+                  "textBaseline": "middle"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 8
+      },
+      "type": "bargauge",
+      "title": "Countries",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | stats by (country) count() pages | sort by (pages desc) | limit 8",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "displayName": "${__data.fields.country}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "minVizHeight": 18,
+        "maxVizHeight": 24,
+        "sizing": "auto",
+        "legend": {
+          "showLegend": false
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 8
+        }
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "pages",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "country": 0,
+              "pages": 1
+            },
+            "renameByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "gridPos": {
+        "x": 16,
+        "y": 12,
+        "w": 8,
+        "h": 9
+      },
+      "type": "table",
+      "title": "Cities",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | filter city:* | stats by (city, country) count() pages, count_uniq(ip) visitors",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Country"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pages"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Visitors"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Pages",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "city": 0,
+              "country": 1,
+              "pages": 2,
+              "visitors": 3
+            },
+            "renameByName": {
+              "city": "City",
+              "country": "Country",
+              "pages": "Pages",
+              "visitors": "Visitors"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 8
+      },
+      "type": "timeseries",
+      "title": "Pages seen by domain",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | stats by (RequestHost) count() pages",
+          "queryType": "statsRange",
+          "legendFormat": "{{RequestHost}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "pointSize": 4,
+            "lineInterpolation": "linear",
+            "spanNulls": 120000,
+            "axisBorderShow": false,
+            "axisGridShow": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^xuty\\.dev$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^auth\\./"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^git\\./"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^oauth\\./"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^grafana\\./"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^registry\\./"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^api-auth\\./"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "maxDataPoints": 80
+    },
+    {
+      "id": 9,
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 10
+      },
+      "type": "table",
+      "title": "Pages",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | stats by (RequestHost, page) count() pages, count_uniq(ip) visitors",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Domain"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seen"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Visitors"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Seen",
+            "desc": true
+          }
+        ]
+      },
+      "description": "The address, without what goes after the \"?\"",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "RequestHost": 0,
+              "page": 1,
+              "pages": 2,
+              "visitors": 3
+            },
+            "renameByName": {
+              "RequestHost": "Domain",
+              "page": "Page",
+              "pages": "Seen",
+              "visitors": "Visitors"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "gridPos": {
+        "x": 12,
+        "y": 29,
+        "w": 12,
+        "h": 10
+      },
+      "type": "table",
+      "title": "Programs",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host RequestMethod:=GET DownstreamStatus:=200 \"downstream_Content-Type\":~\"^text/html\" | format if (\"request_X-Verified-Bot\":=true or \"request_User-Agent\":\"\" or \"request_User-Agent\":~\"(?i)bot|crawl|spider|slurp|preview|monitor|probe|scan|headless|curl|wget|python|java/|go-http|okhttp|axios|node|php|ruby|http[-_ ]?client|libwww\") \"crawler\" as visitor | format if (visitor:\"\") \"person\" as visitor | filter visitor:in($visitor) | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | stats by (visitor, agent) count() pages, count_uniq(ip) visitors | sort by (pages desc) | limit 50",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Kind"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seen"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Visitors"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Seen",
+            "desc": true
+          }
+        ]
+      },
+      "description": "What each visitor says it is. Crawlers that introduce themselves, and those that Cloudflare verifies, are counted apart; one that pretends to be a browser looks like a person.",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "visitor": 0,
+              "agent": 1,
+              "pages": 2,
+              "visitors": 3
+            },
+            "renameByName": {
+              "visitor": "Kind",
+              "agent": "Program",
+              "pages": "Seen",
+              "visitors": "Visitors"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Knocking on the door",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 9
+      },
+      "type": "table",
+      "title": "Addresses with most errors",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host DownstreamStatus:range[400,499] | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | stats by (ip, country, city) count() errors, count_uniq(page) pages | sort by (errors desc) | limit 20",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Country"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Errors"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Different pages"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Errors",
+            "desc": true
+          }
+        ]
+      },
+      "description": "Requests rejected or for things that do not exist, whoever makes them. Many different pages from one address: somebody looking for holes.",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "ip": 0,
+              "country": 1,
+              "city": 2,
+              "errors": 3,
+              "pages": 4
+            },
+            "renameByName": {
+              "ip": "Address",
+              "country": "Country",
+              "city": "City",
+              "errors": "Errors",
+              "pages": "Different pages"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 9
+      },
+      "type": "table",
+      "title": "What they look for",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "logs"
+          },
+          "expr": "{kubernetes.pod_namespace=\"kube-system\",kubernetes.container_name=\"traefik\"} \"request_Cf-Ipcountry\":* RequestHost:$host DownstreamStatus:range[400,499] | rename \"request_Cf-Ipcountry\" as country, \"request_Cf-Ipcity\" as city, \"request_Cf-Iplatitude\" as lat, \"request_Cf-Iplongitude\" as lon, \"request_Cf-Connecting-Ip\" as ip, \"request_User-Agent\" as agent, _msg as page | stats by (RequestHost, page, DownstreamStatus) count() errors, count_uniq(ip) addresses | sort by (errors desc) | limit 30",
+          "queryType": "stats"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Domain"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Errors"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Addresses"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Errors",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "RequestHost": 0,
+              "page": 1,
+              "DownstreamStatus": 2,
+              "errors": 3,
+              "addresses": 4
+            },
+            "renameByName": {
+              "RequestHost": "Domain",
+              "page": "Page",
+              "DownstreamStatus": "Status",
+              "errors": "Errors",
+              "addresses": "Addresses"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

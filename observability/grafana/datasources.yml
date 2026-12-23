@@ -1,0 +1,21 @@
+apiVersion: 1
+prune: true
+datasources:
+  - name: Metrics
+    uid: metrics
+    type: prometheus # VictoriaMetrics speaks its language
+    url: http://victoria-metrics:8428
+    isDefault: true
+    jsonData:
+      httpMethod: POST
+      timeInterval: 30s # as often as they are collected
+  - name: Logs
+    uid: logs
+    type: victoriametrics-logs-datasource
+    url: http://victoria-logs:9428
+  - name: Alerts
+    uid: alerts
+    type: alertmanager
+    url: http://alertmanager:9093
+    jsonData:
+      implementation: prometheus
