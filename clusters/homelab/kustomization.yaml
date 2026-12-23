@@ -10,5 +10,6 @@ resources:
   - database.yaml
   - identity.yaml
   - access.yaml
+  - backup.yaml
   - infrastructure.yaml
   - apps.yaml

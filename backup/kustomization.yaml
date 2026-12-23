@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: backup
+resources:
+  - namespace.yaml
+  - postgres-ory-credentials.yaml
+  - cronjob-backup.yaml
+  - cronjob-verify.yaml
+  - cronjob-restore.yaml
+  - networkpolicy.yaml
+  - ../secrets/backup/restic.yaml # RESTIC_PASSWORD: without it (or without age.key) the backups are unreadable
+
+configMapGenerator:
+  - name: backup-scripts
+    files:
+      - scripts/databases.sh
+      - scripts/snapshot_sqlite.py
+      - scripts/backup.sh
+      - scripts/verify_forgejo.py
+      - scripts/verify_postgres.sh
+      - scripts/restore_forgejo.py
+      - scripts/restore_postgres.sh
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled # the scripts are not templates

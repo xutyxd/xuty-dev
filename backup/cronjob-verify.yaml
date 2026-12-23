@@ -1,0 +1,174 @@
+# Every Sunday: proves that the last backup can be restored. It reads the whole repository back from the disk,
+# restores the last copy in this pod and opens it: Forgejo (database, repositories) and Ory (in a throwaway
+# Postgres). To run it now:
+#   kubectl -n backup create job --from=cronjob/verify verify-manual
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: verify
+  namespace: backup
+spec:
+  schedule: "0 5 * * 0"
+  timeZone: Europe/Madrid
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: verify
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000 # owner of the files of Forgejo and of the restic repository
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          # In order: each one starts when the previous one succeeds
+          initContainers:
+            - name: restic
+              image: restic/restic:0.20.0
+              command: 
+                - sh
+                - -c
+                - |
+                  set -eu
+                  restic check --read-data --retry-lock 1h
+                  restic restore latest --host xuty-dev --tag nightly --target /restore --retry-lock 1h
+              env:
+                - name: RESTIC_REPOSITORY
+                  value: /repository
+                - name: RESTIC_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: restic
+                      key: RESTIC_PASSWORD
+                - name: RESTIC_CACHE_DIR
+                  value: /tmp/cache
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 1Gi
+              volumeMounts:
+                - name: repository
+                  mountPath: /repository
+                - name: restore
+                  mountPath: /restore
+                - name: tmp
+                  mountPath: /tmp
+            - name: forgejo
+              image: python:3.14.9-alpine3.24
+              command: ["python", "-I", "/scripts/verify_forgejo.py"]
+              env:
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: restore
+                  mountPath: /restore
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+            - name: git
+              image: code.forgejo.org/forgejo/forgejo:15.0.14-rootless
+              command: 
+                - sh
+                - -c
+                - |
+                  set -eu
+                  for repository in /restore/source/forgejo/git/gitea-repositories/*/*.git; do
+                    git -C "$repository" fsck --full --no-dangling --no-progress
+                    echo "$repository: ok"
+                  done
+              env:
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 1Gi
+              volumeMounts:
+                - name: restore
+                  mountPath: /restore
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: postgres
+              image: postgres:17.12-alpine
+              command: ["sh", "/scripts/verify_postgres.sh"]
+              securityContext:
+                runAsUser: 70 # initdb needs a user that exists in the image
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 1Gi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: restore
+                  mountPath: /restore
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: scripts
+              configMap:
+                name: backup-scripts # kustomize appends the content hash and rewrites this name
+            - name: tmp
+              emptyDir: {}
+            - name: restore
+              emptyDir:
+                sizeLimit: 50Gi
+            - name: work
+              emptyDir:
+                sizeLimit: 5Gi
+            # On the USB disk. If it is not mounted this folder does not exist and the job fails, instead of filling the SSD
+            - name: repository
+              hostPath:
+                path: /srv/backup/restic
+                type: Directory

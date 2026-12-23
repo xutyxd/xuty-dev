@@ -1,0 +1,163 @@
+# Every night: a consistent copy of the databases, and then everything to the restic repository of the USB
+# disk (encrypted, deduplicated). 7 daily, 4 weekly and 6 monthly copies. To run it now:
+#   kubectl -n backup create job --from=cronjob/backup backup-manual
+#
+# Not included: images of the registry (built again from Git), metrics and logs.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+  namespace: backup
+spec:
+  schedule: "0 4 * * *"
+  timeZone: Europe/Madrid
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600 # if the node was off at that time, it runs when it comes back
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000 # owner of the files of Forgejo and of the restic repository
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          # In order: each one starts when the previous one succeeds
+          initContainers:
+            - name: databases
+              image: postgres:17.12-alpine
+              command: ["sh", "/scripts/databases.sh"]
+              env:
+                - name: PGHOST
+                  value: postgres.database.svc.cluster.local
+                - name: KRATOS_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-ory-credentials
+                      key: KRATOS_PASSWORD
+                - name: HYDRA_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-ory-credentials
+                      key: HYDRA_PASSWORD
+                - name: KETO_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-ory-credentials
+                      key: KETO_PASSWORD
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: staging
+                  mountPath: /staging
+                - name: tmp
+                  mountPath: /tmp
+            - name: sqlite
+              image: python:3.14.9-alpine3.24
+              command: ["python", "-I", "/scripts/snapshot_sqlite.py"]
+              env:
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: forgejo
+                  mountPath: /source/forgejo
+                  readOnly: true
+                - name: staging
+                  mountPath: /staging
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: restic
+              image: restic/restic:0.20.0
+              command: ["sh", "/scripts/backup.sh"]
+              env:
+                - name: RESTIC_REPOSITORY
+                  value: /repository
+                - name: RESTIC_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: restic
+                      key: RESTIC_PASSWORD
+                - name: RESTIC_CACHE_DIR
+                  value: /tmp/cache
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 1Gi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: forgejo
+                  mountPath: /source/forgejo
+                  readOnly: true
+                - name: staging
+                  mountPath: /staging
+                  readOnly: true
+                - name: repository
+                  mountPath: /repository
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: scripts
+              configMap:
+                name: backup-scripts # kustomize appends the content hash and rewrites this name
+            - name: tmp
+              emptyDir: {}
+            - name: staging
+              emptyDir:
+                sizeLimit: 5Gi
+            # Same folder as the volume of Forgejo (infrastructure/forgejo/pv.yaml), always read-only here
+            - name: forgejo
+              hostPath:
+                path: /srv/forgejo/data
+                type: Directory
+            # On the USB disk. If it is not mounted this folder does not exist and the job fails, instead of filling the SSD
+            - name: repository
+              hostPath:
+                path: /srv/backup/restic
+                type: Directory

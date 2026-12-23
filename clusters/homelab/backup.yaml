@@ -1,0 +1,27 @@
+# Nightly backups of Forgejo and of the databases of Ory. It has its own layer because it needs the database
+# passwords (ory-credentials), which only the layers that use them receive.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: backup
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./backup
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: prerequisites
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-settings
+      - kind: Secret
+        name: ory-credentials
+  timeout: 5m

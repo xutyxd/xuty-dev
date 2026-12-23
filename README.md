@@ -63,6 +63,7 @@ access/                      Resources that USE Ory: clients/ (Hydra OAuth2Clien
                              service with its Oathkeeper Rules and Keto permissions (registry/)
 infrastructure/              Platform services: cloudflared, coredns, forgejo (Git server + bootstrap CronJob),
                              registry, buildkit, forgejo-runner, image-automation
+backup/                      Nightly backups, weekly restore test and the restore job
 apps/                        base/ (generic Deployment/Service/Ingress) + one folder per app
 actions/                     Steps shared by the pipelines of every repository (Forgejo Actions)
 secrets/<namespace>/         Kubernetes Secrets encrypted with SOPS (one file per Secret)
@@ -77,6 +78,7 @@ that use them.
 
 ```
 prerequisites ──> database ──> identity ──> access
+prerequisites ──> backup
 infrastructure ──> apps
 ```
 
@@ -115,6 +117,7 @@ the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`.
 | Forgejo runner | 13.3.0 (Docker 29.10.2) | Runs the pipelines (Forgejo Actions). |
 | BuildKit | v0.35.2 | Builds the images, amd64 and arm64 (QEMU). |
 | Distribution | 3.1.5 | Container registry, access controlled by Ory. |
+| restic | 0.20.0 | Backups: encrypted, deduplicated. |
 
 Images and charts are always pinned to an exact version, never `latest`.
 
@@ -149,6 +152,21 @@ sudo mkdir -p /srv/database/postgres && sudo chown 70:70 /srv/database/postgres
 Same steps for Forgejo, with a 50G volume at `/srv/forgejo` and its data folder owned by the user of
 the rootless image (UID/GID 1000): `sudo mkdir -p /srv/forgejo/data && sudo chown 1000:1000 /srv/forgejo/data`.
 And for the registry, 50G at `/srv/registry`, with `/srv/registry/data` also owned by 1000:1000.
+
+The backups go to another disk, a USB one here, so that they survive the disk of the node. `mkfs.ext4` erases
+it: check the device with `lsblk` first, and **skip it if the disk already holds backups**, mount it only.
+
+```bash
+DISK=/dev/sdX
+sudo parted -s "$DISK" mklabel gpt mkpart backup ext4 1MiB 100%
+sudo mkfs.ext4 -L backup -m 0 -T largefile "${DISK}1"
+sudo mkdir -p /srv/backup
+# nofail: the node also starts without the disk
+echo "UUID=$(sudo blkid -s UUID -o value "${DISK}1")  /srv/backup  ext4  defaults,noatime,nofail,x-systemd.device-timeout=10s  0  2" | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload && sudo mount /srv/backup
+sudo mkdir -p /srv/backup/restic /srv/backup/keys
+sudo chown 1000:1000 /srv/backup/restic /srv/backup/keys && sudo chmod 700 /srv/backup/restic /srv/backup/keys
+```
 
 To grow a volume later: `sudo lvextend -L +10G /dev/ubuntu-vg/database && sudo resize2fs /dev/ubuntu-vg/database`.
 
@@ -199,7 +217,14 @@ curl -s https://fluxcd.io/install.sh | sudo bash
 
 It creates `age.key` (the **private** key, gitignored) and writes `.sops.yaml` with the **public** key.
 Anyone can encrypt with the repository; only the holder of `age.key` can decrypt. Store a copy of
-`age.key` in a password manager: without it, the secrets in Git are unreadable.
+`age.key` in a password manager: without it, the secrets in Git and the [backups](#backups) are unreadable.
+
+A second copy, protected with a passphrase, can live on the backup disk:
+
+```bash
+age -p age.key | ssh <user>@<node> 'umask 077; cat > /srv/backup/keys/age.key.age'
+ssh <user>@<node> cat /srv/backup/keys/age.key.age | age -d | cmp - age.key && echo "The copy is good"
+```
 
 ### 5. Create the secrets
 
@@ -240,6 +265,9 @@ PASSWORD="$(openssl rand -hex 32)"
 ./sops-secret.sh -n flux-bot -N forgejo     -l username=flux-bot -l password="$PASSWORD"
 ./sops-secret.sh -n flux-bot -N flux-system -l username=flux-bot -l password="$PASSWORD"
 unset PASSWORD
+
+# Password that encrypts the backups
+./sops-secret.sh -n restic -N backup -l RESTIC_PASSWORD="$(openssl rand -hex 32)"
 
 # Runner of Forgejo Actions: the same token on both sides (40 hexadecimal characters)
 TOKEN="$(openssl rand -hex 20)"
@@ -560,6 +588,67 @@ Old versions are never deleted. To make room, delete a manifest through the API 
 repository and then run the garbage collector: `kubectl -n registry exec deploy/registry -- registry
 garbage-collect /etc/distribution/config.yml`.
 
+## Backups
+
+Every night at 04:00 a CronJob saves in `/srv/backup/restic`, on the USB disk, encrypted with
+`RESTIC_PASSWORD`:
+
+| What | How |
+| --- | --- |
+| Databases of Ory (accounts, OAuth2 clients, permissions) | `pg_dump`, without stopping anything |
+| Forgejo (repositories, attachments, its SQLite database) | Its files, and a consistent copy of the database |
+
+It keeps 7 daily, 4 weekly and 6 monthly copies (`backup/scripts/backup.sh`). Left out on purpose: the images
+of the registry (the pipelines build them again) and what is already in Git.
+
+On Sundays at 05:00 another CronJob proves that the last copy can be restored: it reads the whole repository,
+checks the database and every Git repository of Forgejo, and restores the dumps in a throwaway Postgres.
+
+The copies are in the same house as the node: they cover a dead disk, a mistake or a bad update, not a fire or
+a theft. For the code there is also the mirror on GitHub.
+
+```bash
+kubectl -n backup create job --from=cronjob/backup backup-manual   # a backup right now
+kubectl -n backup create job --from=cronjob/verify verify-manual   # the restore test right now
+kubectl -n backup logs job/backup-manual -c restic                 # ends with the list of copies
+```
+
+Those jobs stay there until they are deleted: `kubectl -n backup delete job backup-manual verify-manual`.
+
+### Restore a backup
+
+It replaces what is running with the copy: anything newer than the copy is lost. Everything that uses the data
+has to be stopped first; if something is not, the job refuses to start and changes nothing.
+
+```bash
+kubectl -n forgejo scale deploy/forgejo --replicas=0
+kubectl -n identity scale deploy/kratos deploy/hydra deploy/keto statefulset/kratos-courier --replicas=0
+
+kubectl -n backup create job --from=cronjob/restore restore-now
+kubectl -n backup get job restore-now --watch   # until it says Complete or Failed, then Ctrl+C
+kubectl -n backup logs job/restore-now --all-containers
+
+kubectl -n identity scale deploy/kratos deploy/hydra deploy/keto statefulset/kratos-courier --replicas=1
+kubectl -n forgejo scale deploy/forgejo --replicas=1
+kubectl -n backup delete job restore-now
+```
+
+Only one part, or an older copy (its id is in the list of the last backup): only what is restored needs to be
+stopped.
+
+```bash
+# WHAT: all, forgejo or postgres. SNAPSHOT: latest or an id
+kubectl -n backup create job --from=cronjob/restore restore-now --dry-run=client -o yaml |
+  kubectl set env --local -f - -c '*' WHAT=forgejo SNAPSHOT=latest -o yaml | kubectl create -f -
+```
+
+The previous files of Forgejo are not deleted: they stay in `/srv/forgejo/data/.before-restore-<date>`. Delete
+them by hand when everything is fine.
+
+**On a new node**: plug in the disk and mount it (do not format it), recover `age.key`
+(`age -d -o age.key /srv/backup/keys/age.key.age`), follow the [installation](#installation) with the secrets
+that are already in Git, and once every layer is Ready restore as above.
+
 ## Storage
 
 Each service with data uses a static `hostPath` PersistentVolume declared in Git
@@ -608,7 +697,8 @@ Names get the prefix: the Service of `apps/xuty-dev` is `xuty-dev-app`. Use fina
    mirror to GitHub. Done.
 3. Self-hosted container registry protected by Ory, Forgejo Actions with a shared BuildKit, image
    automation. Done.
-4. Observability (VictoriaMetrics + Grafana with login through Ory) on static volumes.
+4. Nightly backups on another disk, with a weekly restore test. Done.
+5. Observability (VictoriaMetrics + Grafana with login through Ory) on static volumes.
 
 ## License
 

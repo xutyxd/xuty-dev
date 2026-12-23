@@ -1,0 +1,190 @@
+# Restores a backup over the running system. SUSPENDED: it never runs on its own, only by hand and with
+# Forgejo and Ory stopped (README, "Restore a backup"):
+#   kubectl -n backup create job --from=cronjob/restore restore-now
+# It refuses to continue if something is still using the data.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: restore
+  namespace: backup
+spec:
+  schedule: "0 0 1 1 *"
+  timeZone: Europe/Madrid
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 7200
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: restore
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000 # owner of the files of Forgejo and of the restic repository
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          # In order: each one starts when the previous one succeeds
+          initContainers:
+            - name: forgejo-check
+              image: python:3.14.9-alpine3.24
+              command: ["python", "-I", "/scripts/restore_forgejo.py", "check"]
+              env:
+                - name: WHAT
+                  value: all # all, forgejo or postgres
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: forgejo
+                  mountPath: /target/forgejo
+                - name: tmp
+                  mountPath: /tmp
+            - name: restic
+              image: restic/restic:0.20.0
+              command: ["restic", "restore", "$(SNAPSHOT)", "--host", "xuty-dev", "--tag", "nightly", "--target", "/restore"]
+              env:
+                - name: SNAPSHOT
+                  value: latest # or an id of "restic snapshots"
+                - name: RESTIC_REPOSITORY
+                  value: /repository
+                - name: RESTIC_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: restic
+                      key: RESTIC_PASSWORD
+                - name: RESTIC_CACHE_DIR
+                  value: /tmp/cache
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 1Gi
+              volumeMounts:
+                - name: repository
+                  mountPath: /repository
+                - name: restore
+                  mountPath: /restore
+                - name: tmp
+                  mountPath: /tmp
+            - name: postgres
+              image: postgres:17.12-alpine
+              command: ["sh", "/scripts/restore_postgres.sh"]
+              env:
+                - name: WHAT
+                  value: all # all, forgejo or postgres
+                - name: PGHOST
+                  value: postgres.database.svc.cluster.local
+                - name: KRATOS_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-ory-credentials
+                      key: KRATOS_PASSWORD
+                - name: HYDRA_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-ory-credentials
+                      key: HYDRA_PASSWORD
+                - name: KETO_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-ory-credentials
+                      key: KETO_PASSWORD
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: restore
+                  mountPath: /restore
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: forgejo
+              image: python:3.14.9-alpine3.24
+              command: ["python", "-I", "/scripts/restore_forgejo.py"]
+              env:
+                - name: WHAT
+                  value: all # all, forgejo or postgres
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: restore
+                  mountPath: /restore
+                  readOnly: true
+                - name: forgejo
+                  mountPath: /target/forgejo
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: scripts
+              configMap:
+                name: backup-scripts # kustomize appends the content hash and rewrites this name
+            - name: tmp
+              emptyDir: {}
+            - name: restore
+              emptyDir:
+                sizeLimit: 50Gi
+            # Same folder as the volume of Forgejo (infrastructure/forgejo/pv.yaml)
+            - name: forgejo
+              hostPath:
+                path: /srv/forgejo/data
+                type: Directory
+            # On the USB disk. If it is not mounted this folder does not exist and the job fails, instead of filling the SSD
+            - name: repository
+              hostPath:
+                path: /srv/backup/restic
+                type: Directory
