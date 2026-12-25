@@ -112,6 +112,16 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
+              kubernetes.io/metadata.name: block-io
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: block-io
+      ports:
+        - protocol: TCP
+          port: 9090
+    - to:
+        - namespaceSelector:
+            matchLabels:
               kubernetes.io/metadata.name: flux-system
       ports:
         - protocol: TCP

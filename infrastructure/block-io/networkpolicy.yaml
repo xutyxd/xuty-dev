@@ -1,0 +1,23 @@
+# Block IO does not authenticate: whoever reaches port 8080 can read and delete everything. For now no pod can,
+# only the node itself (README, "Block IO"). The S3 API will be the one to add here.
+# It never starts a connection, so nothing goes out.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: block-io
+  namespace: block-io
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    # The metrics have their own port, without access to the files
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: victoria-metrics
+      ports:
+        - protocol: TCP
+          port: 9090

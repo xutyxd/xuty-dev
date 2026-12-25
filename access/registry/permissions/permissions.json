@@ -12,7 +12,8 @@
       "viewers": ["pull-identity"]
     },
     "block-io": {
-      "owners": ["ci-block-io"]
+      "owners": ["ci-block-io"],
+      "viewers": ["pull-block-io"]
     }
   }
 }

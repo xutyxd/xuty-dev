@@ -54,3 +54,27 @@ spec:
   policy:
     semver:
       range: ">=1.0.0"
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: block-io
+  namespace: flux-system
+spec:
+  image: registry.${BASE_DOMAIN}/block-io
+  interval: 1m
+  insecure: true
+  secretRef:
+    name: registry-pull
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: block-io
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: block-io
+  policy:
+    semver:
+      range: ">=1.0.0"

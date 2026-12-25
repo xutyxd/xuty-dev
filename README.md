@@ -63,7 +63,7 @@ identity/                    Ory suite with HelmReleases: kratos, hydra (+maeste
 access/                      Resources that USE Ory: clients/ (Hydra OAuth2Clients) and one folder per protected
                              service with its Oathkeeper Rules and Keto permissions (registry/)
 infrastructure/              Platform services: cloudflared, coredns, forgejo (Git server + bootstrap CronJob),
-                             registry, buildkit, forgejo-runner, image-automation, traefik (settings only)
+                             registry, buildkit, forgejo-runner, image-automation, block-io, traefik (settings only)
 backup/                      Nightly backups, weekly restore test and the restore job
 observability/               Metrics, logs, dashboards and alerts: VictoriaMetrics, VictoriaLogs, Grafana, Alertmanager
 apps/                        base/ (generic Deployment/Service/Ingress) + one folder per app
@@ -121,6 +121,7 @@ the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`.
 | Forgejo runner | 13.3.0 (Docker 29.10.2) | Runs the pipelines (Forgejo Actions). |
 | BuildKit | v0.35.2 | Builds the images, amd64 and arm64 (QEMU). |
 | Distribution | 3.1.5 | Container registry, access controlled by Ory. |
+| [Block IO](https://git.xuty.dev/xuty-lab/block-io) | 1.0.0, updated by Flux | File storage that saves what is repeated only once. On trial. |
 | restic | 0.20.0 | Backups: encrypted, deduplicated. |
 | VictoriaMetrics + vmalert | v1.159.0 | Metrics (it collects them itself) and alert rules. |
 | VictoriaLogs + vlagent | v1.56.0 | Logs of every container. |
@@ -167,6 +168,23 @@ observability, 50G at `/srv/observability` with one folder per service (Grafana 
 sudo mkdir -p /srv/observability/metrics /srv/observability/logs /srv/observability/grafana
 sudo chown 1000:1000 /srv/observability/metrics /srv/observability/logs
 sudo chown 472:472 /srv/observability/grafana
+```
+
+For Block IO, two volumes: 100G for the data and 10G for the index, which has to stay on the SSD.
+
+```bash
+for VOLUME in block-io:100G block-io-index:10G; do
+  NAME="${VOLUME%:*}"
+  sudo lvcreate -L "${VOLUME#*:}" -n "$NAME" ubuntu-vg
+  sudo mkfs.ext4 "/dev/ubuntu-vg/$NAME"
+  sudo mkdir -p "/srv/$NAME"
+  echo "UUID=$(sudo blkid -s UUID -o value "/dev/ubuntu-vg/$NAME")  /srv/$NAME  ext4  defaults,noatime,discard  0  2" | sudo tee -a /etc/fstab
+done
+sudo systemctl daemon-reload && sudo mount -a
+# Only with both mounted: on an unmounted folder the data would end up in the disk of the system
+mountpoint /srv/block-io && mountpoint /srv/block-io-index &&
+  sudo mkdir /srv/block-io/data /srv/block-io-index/data &&
+  sudo chown 1000:1000 /srv/block-io/data /srv/block-io-index/data
 ```
 
 The backups go to another disk, a USB one here, so that they survive the disk of the node. `mkfs.ext4` erases
@@ -325,6 +343,7 @@ while read -r CLIENT NAMESPACE; do
 done <<'EOF'
 pull-xuty-dev xuty-dev
 pull-identity identity
+pull-block-io block-io
 pull-flux flux-system
 EOF
 shred -u /tmp/config.json; unset SECRET
@@ -760,6 +779,66 @@ Why not `local-path` with extra paths: k3s rewrites
 
 The only manual step is creating the folder with the UID/GID of the container: `fsGroup` does not
 apply to `hostPath` volumes. The `spec` of a PVC is immutable: changing it means deleting the PVC.
+
+## Block IO
+
+[Block IO](https://git.xuty.dev/xuty-lab/block-io) stores files and saves what is repeated only once
+(`infrastructure/block-io`). **On trial**: the nightly backup does not include it, so it cannot hold the only copy
+of anything.
+
+It has no users, so it has no address either: no pod can reach it, only the node. From another computer, through
+an SSH tunnel (it is `http://localhost:8080` while the command runs):
+
+```bash
+ssh -N -L 8080:10.43.0.80:8080 <user>@<node>
+```
+
+Its metrics start with `blockio_`. In Grafana → Explore: `blockio_blobs_bytes` is what the files weigh and
+`blockio_stored_bytes` what they take. The two volumes are also in the dashboard "Data".
+
+### More space
+
+While it is running, and without touching Git:
+
+```bash
+sudo lvextend -L +100G /dev/ubuntu-vg/block-io && sudo resize2fs /dev/ubuntu-vg/block-io
+```
+
+### Moving the data to another disk
+
+The new disk takes the place of the old one at `/srv/block-io`, so nothing changes in Git. The index stays on the
+SSD. `mkfs.ext4` erases the disk: check the device with `lsblk` first.
+
+```bash
+# 1. The new disk, in a temporary folder. The first copy is the long one: Block IO keeps running
+DISK=/dev/sdX
+sudo parted -s "$DISK" mklabel gpt mkpart block-io ext4 1MiB 100%
+sudo mkfs.ext4 -L block-io -m 0 "${DISK}1"
+sudo mkdir -p /mnt/block-io && sudo mount "${DISK}1" /mnt/block-io
+sudo rsync -a /srv/block-io/data /mnt/block-io/
+
+# 2. Stop it and copy what changed meanwhile
+flux suspend kustomization infrastructure
+kubectl -n block-io scale statefulset block-io --replicas=0
+kubectl -n block-io wait --for=delete pod/block-io-0 --timeout=60s
+sudo rsync -a --delete /srv/block-io/data /mnt/block-io/
+
+# 3. Swap them: in /etc/fstab, the UUID of /srv/block-io is now the one of the new disk
+sudo umount /mnt/block-io /srv/block-io
+sudo blkid -s UUID -o value "${DISK}1"
+sudo nano /etc/fstab # and "nofail" next to "defaults", so that the node starts without the disk
+sudo systemctl daemon-reload && sudo mount /srv/block-io && df -h /srv/block-io
+
+# 4. Start it and check every file
+flux resume kustomization infrastructure
+kubectl -n block-io scale statefulset block-io --replicas=1
+```
+
+`POST /maintenance/verification` reads everything, and `GET` on the same address gives the result. Until it is
+fine keep the old volume, which is still intact. Then: `sudo lvremove ubuntu-vg/block-io`.
+
+If the disk is not mounted the folder `data` is missing and Block IO does not start. That is on purpose: on an
+empty folder it would start as if it had never stored anything.
 
 ## Adding an app
 

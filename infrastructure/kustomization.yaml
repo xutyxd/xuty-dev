@@ -10,6 +10,7 @@ resources:
   - buildkit
   - forgejo-runner
   - image-automation
+  - block-io         # file storage, on trial
   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
   - ../secrets/cloudflared/cloudflared-credentials.yaml # tunnel token
   - ../secrets/forgejo/forgejo-admin.yaml               # machine account (username, password)
@@ -23,3 +24,4 @@ resources:
   - ../secrets/forgejo-runner/runner-token.yaml
   - ../secrets/flux-system/flux-bot.yaml                # same credentials as forgejo/flux-bot
   - ../secrets/flux-system/registry-pull.yaml           # Hydra client pull-flux (dockerconfigjson)
+  - ../secrets/block-io/registry-pull.yaml              # Hydra client pull-block-io (dockerconfigjson)

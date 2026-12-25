@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: block-io-data
+  namespace: block-io
+spec:
+  storageClassName: "" # static PV, no provisioner
+  volumeName: block-io-data
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: block-io-index
+  namespace: block-io
+spec:
+  storageClassName: ""
+  volumeName: block-io-index
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi

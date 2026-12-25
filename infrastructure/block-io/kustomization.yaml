@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: block-io
+resources:
+  - namespace.yaml
+  - pv.yaml
+  - pvc.yaml
+  - statefulset.yaml
+  - service.yaml
+  - networkpolicy.yaml
+# Built by the pipeline of xuty-lab/block-io. Flux changes the tag when there is a new version
+# (infrastructure/image-automation).
+images:
+  - name: block-io
+    newName: registry.${BASE_DOMAIN}/block-io
+    newTag: 1.0.0 # {"$imagepolicy": "flux-system:block-io:tag"}

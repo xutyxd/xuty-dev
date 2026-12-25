@@ -1,0 +1,43 @@
+# Two static PersistentVolumes, each one on its own logical volume (README, "Prepare the node"): the data can
+# move to a big and slow disk while the index stays on the SSD (README, "Block IO").
+# Prerequisite on the node (block-io runs as UID/GID 1000; fsGroup does not apply to hostPath):
+#   sudo mkdir -p /srv/block-io/data /srv/block-io-index/data
+#   sudo chown 1000:1000 /srv/block-io/data /srv/block-io-index/data
+#
+# "capacity" only pairs a PV with its PVC, it limits nothing: the limit is the size of the logical volume. That
+# is why growing one does not change these files.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: block-io-data
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain # deleting the PVC never deletes the data
+  storageClassName: ""
+  claimRef: # reserved for this PVC only
+    namespace: block-io
+    name: block-io-data
+  hostPath:
+    path: /srv/block-io/data
+    type: Directory # if the disk is not mounted the folder is missing, and it does not start on an empty one
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: block-io-index
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: block-io
+    name: block-io-index
+  hostPath:
+    path: /srv/block-io-index/data
+    type: Directory

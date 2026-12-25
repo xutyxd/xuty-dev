@@ -73,6 +73,20 @@ spec:
   tokenEndpointAuthMethod: client_secret_basic
   secretName: hydra-client-pull-identity
 ---
+# imagePullSecret of the namespace block-io
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: pull-block-io
+  namespace: identity
+spec:
+  clientName: pull-block-io
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-pull-block-io
+---
 # Flux: scans the tags of every image
 apiVersion: hydra.ory.sh/v1alpha1
 kind: OAuth2Client

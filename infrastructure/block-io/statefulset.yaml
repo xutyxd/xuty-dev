@@ -1,0 +1,81 @@
+# Block IO: stores files and saves what is repeated only once. On trial, without backups: do not keep here the
+# only copy of anything. Source: https://git.xuty.dev/xuty-lab/block-io
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: block-io
+  namespace: block-io
+spec:
+  serviceName: block-io
+  replicas: 1 # one writer on the volume: a second one refuses to start
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: block-io
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: block-io
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30 # it waits up to 20 for the uploads and downloads to finish
+      imagePullSecrets:
+        - name: registry-pull # Hydra client pull-block-io (secrets/block-io)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: block-io
+          image: block-io # name and tag in kustomization.yaml, updated by Flux
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: metrics
+              containerPort: 9090
+          # After a power cut it reads again what was not in the index, and it does not answer until it ends.
+          # Up to 10 minutes.
+          startupProbe:
+            httpGet:
+              path: /health-check
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /health-check
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health-check
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: index
+              mountPath: /data/index
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: block-io-data
+        - name: index
+          persistentVolumeClaim:
+            claimName: block-io-index
