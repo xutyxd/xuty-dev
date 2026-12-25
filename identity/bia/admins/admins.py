@@ -26,6 +26,7 @@ with open(os.environ.get("SETTINGS", "/config/admins.json")) as f:
     SETTINGS = json.load(f)
 
 ROLE = {"namespace": "Role", "object": SETTINGS["role"], "relation": "members_user"}
+GRANT = {"namespace": "Application", "object": SETTINGS["application"], "relation": "app.configure"}
 
 
 def call(method, url, query=None, body=None):
@@ -75,14 +76,29 @@ def identity_id(username):
     return found[0]["id"]
 
 
-def current_members():
-    members, token = set(), ""
+def tuples(query):
+    found, token = [], ""
     while True:
-        page = call("GET", f"{KETO_READ}/relation-tuples", {**ROLE, "page_size": 100, "page_token": token})
-        members.update(t["subject_id"] for t in page["relation_tuples"] if t.get("subject_id"))
+        page = call("GET", f"{KETO_READ}/relation-tuples", {**query, "page_size": 100, "page_token": token})
+        found += page["relation_tuples"]
         token = page.get("next_page_token")
         if not token:
-            return members
+            return found
+
+
+def converge_grant():
+    """The role can configure the application, with exactly one tuple."""
+    subject = {"namespace": "Role", "object": SETTINGS["role"], "relation": ""}
+    query = {**GRANT, **{f"subject_set.{key}": value for key, value in subject.items()}}
+    copies = len(tuples(query))
+    if copies == 1:
+        return
+    if copies:
+        # DELETE removes every copy. Not in a single PATCH with the insert: Keto deletes last, so none would
+        # be left. If the PUT fails, the next run finds no tuple and writes it.
+        call("DELETE", f"{KETO_WRITE}/admin/relation-tuples", query)
+    call("PUT", f"{KETO_WRITE}/admin/relation-tuples", body={**GRANT, "subject_set": subject})
+    print(f"role {SETTINGS['role']}: " + (f"{copies} copies of its grant, left one" if copies else "granted"))
 
 
 def main():
@@ -94,15 +110,10 @@ def main():
         if found:
             wanted[found] = username
 
-    # PUT is idempotent: an existing tuple is not duplicated
-    call("PUT", f"{KETO_WRITE}/admin/relation-tuples", body={
-        "namespace": "Application",
-        "object": SETTINGS["application"],
-        "relation": "app.configure",
-        "subject_set": {"namespace": "Role", "object": SETTINGS["role"], "relation": ""},
-    })
+    # Keto does not prevent duplicates: every PUT adds a copy, so only what is missing is written
+    converge_grant()
 
-    members = current_members()
+    members = {t["subject_id"] for t in tuples(ROLE) if t.get("subject_id")}
     for member, username in wanted.items():
         if member not in members:
             call("PUT", f"{KETO_WRITE}/admin/relation-tuples", body={**ROLE, "subject_id": member})
