@@ -18,6 +18,7 @@ resources:
   - ../secrets/forgejo/flux-bot.yaml                    # machine user of Flux (username, password)
   - ../secrets/forgejo/actions-xuty.dev.yaml            # Actions secrets of each repository
   - ../secrets/forgejo/actions-bia.yaml
+  - ../secrets/forgejo/actions-block-io.yaml
   - ../secrets/forgejo/runner-token.yaml                # same token in both namespaces
   - ../secrets/forgejo-runner/runner-token.yaml
   - ../secrets/flux-system/flux-bot.yaml                # same credentials as forgejo/flux-bot

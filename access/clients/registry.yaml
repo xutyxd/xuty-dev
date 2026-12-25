@@ -31,6 +31,20 @@ spec:
   tokenEndpointAuthMethod: client_secret_basic
   secretName: hydra-client-ci-bia
 ---
+# Pipeline of xuty-lab/block-io
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: ci-block-io
+  namespace: identity
+spec:
+  clientName: ci-block-io
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-ci-block-io
+---
 # imagePullSecret of the namespace xuty-dev
 apiVersion: hydra.ory.sh/v1alpha1
 kind: OAuth2Client

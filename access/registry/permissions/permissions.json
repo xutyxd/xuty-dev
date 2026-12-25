@@ -10,6 +10,9 @@
     "bia": {
       "owners": ["ci-bia"],
       "viewers": ["pull-identity"]
+    },
+    "block-io": {
+      "owners": ["ci-block-io"]
     }
   }
 }

@@ -31,6 +31,13 @@
       "mirror": "https://github.com/xutyxd/bia.git",
       "private": false,
       "actions": true
+    },
+    {
+      "name": "block-io",
+      "seed": "https://github.com/xutyxd/block-io.git",
+      "mirror": "https://github.com/xutyxd/block-io.git",
+      "private": false,
+      "actions": true
     }
   ],
   "privileged_users": [

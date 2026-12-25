@@ -85,6 +85,9 @@ spec:
                 - name: actions-bia
                   mountPath: /secrets/actions/bia
                   readOnly: true
+                - name: actions-block-io
+                  mountPath: /secrets/actions/block-io
+                  readOnly: true
           volumes:
             - name: config
               configMap:
@@ -98,3 +101,6 @@ spec:
             - name: actions-bia
               secret:
                 secretName: actions-bia
+            - name: actions-block-io
+              secret:
+                secretName: actions-block-io
