@@ -13,4 +13,4 @@ resources:
 images:
   - name: block-io
     newName: registry.${BASE_DOMAIN}/block-io
-    newTag: 1.0.0 # {"$imagepolicy": "flux-system:block-io:tag"}
+    newTag: 1.0.1 # {"$imagepolicy": "flux-system:block-io:tag"}
