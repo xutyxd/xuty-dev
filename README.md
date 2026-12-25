@@ -720,6 +720,7 @@ Prometheus with much less memory. Only Grafana is exposed, at `grafana.<domain>`
 | Visits | Who visits the websites, on a map, by domain |
 | Deployments | Pipelines, what Flux applied and what it could not |
 | Data | Backups, Postgres and the space of each volume |
+| Block IO | What the files weigh and take, speed, and damage |
 
 If Ory or Grafana fail, metrics and logs can still be read from the node, or through an SSH tunnel
 (`ssh -L 8428:127.0.0.1:8428 -L 9428:127.0.0.1:9428 <user>@<node>`):
@@ -793,8 +794,8 @@ an SSH tunnel (it is `http://localhost:8080` while the command runs):
 ssh -N -L 8080:10.43.0.80:8080 <user>@<node>
 ```
 
-Its metrics start with `blockio_`. In Grafana → Explore: `blockio_blobs_bytes` is what the files weigh and
-`blockio_stored_bytes` what they take. The two volumes are also in the dashboard "Data".
+The dashboard "Block IO" of Grafana shows what the files weigh, what they take and how it is working. Its metrics
+start with `blockio_`. The two volumes are also in the dashboard "Data".
 
 ### More space
 
