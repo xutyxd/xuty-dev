@@ -88,6 +88,9 @@ spec:
                 - name: actions-block-io
                   mountPath: /secrets/actions/block-io
                   readOnly: true
+                - name: actions-vitral
+                  mountPath: /secrets/actions/vitral
+                  readOnly: true
           volumes:
             - name: config
               configMap:
@@ -104,3 +107,6 @@ spec:
             - name: actions-block-io
               secret:
                 secretName: actions-block-io
+            - name: actions-vitral
+              secret:
+                secretName: actions-vitral

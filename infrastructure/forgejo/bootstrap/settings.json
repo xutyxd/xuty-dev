@@ -38,6 +38,13 @@
       "mirror": "https://github.com/xutyxd/block-io.git",
       "private": false,
       "actions": true
+    },
+    {
+      "name": "vitral",
+      "seed": "https://github.com/xutyxd/vitral.git",
+      "mirror": "https://github.com/xutyxd/vitral.git",
+      "private": false,
+      "actions": true
     }
   ],
   "privileged_users": [

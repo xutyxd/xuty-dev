@@ -13,6 +13,7 @@ resources:
   - ../secrets/identity/hydra-client-ci-xuty.dev.yaml
   - ../secrets/identity/hydra-client-ci-bia.yaml
   - ../secrets/identity/hydra-client-ci-block-io.yaml
+  - ../secrets/identity/hydra-client-ci-vitral.yaml
   - ../secrets/identity/hydra-client-pull-xuty-dev.yaml
   - ../secrets/identity/hydra-client-pull-identity.yaml
   - ../secrets/identity/hydra-client-pull-block-io.yaml

@@ -45,6 +45,20 @@ spec:
   tokenEndpointAuthMethod: client_secret_basic
   secretName: hydra-client-ci-block-io
 ---
+# Pipeline of xuty-lab/vitral
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: ci-vitral
+  namespace: identity
+spec:
+  clientName: ci-vitral
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-ci-vitral
+---
 # imagePullSecret of the namespace xuty-dev
 apiVersion: hydra.ory.sh/v1alpha1
 kind: OAuth2Client

@@ -327,7 +327,7 @@ same credentials in two Secrets, one for Hydra and one for whoever uses them:
 
 ```bash
 # Pipeline of a repository: ci-<repository>
-for REPO in xuty.dev bia block-io; do
+for REPO in xuty.dev bia block-io vitral; do
   SECRET="$(openssl rand -hex 32)"
   ./sops-secret.sh -n "hydra-client-ci-$REPO" -N identity -l CLIENT_ID="ci-$REPO" -l CLIENT_SECRET="$SECRET"
   ./sops-secret.sh -n "actions-$REPO" -N forgejo -l REGISTRY_USERNAME="ci-$REPO" -l REGISTRY_PASSWORD="$SECRET"
