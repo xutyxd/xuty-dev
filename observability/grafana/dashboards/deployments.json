@@ -71,7 +71,7 @@
             "type": "prometheus",
             "uid": "metrics"
           },
-          "expr": "max by (repository, run, title, event, status, url) (last_over_time(forgejo_pipeline_started_timestamp_seconds[$__range])) * 1000",
+          "expr": "max by (repository, run, title, event, status, url) (forgejo_pipeline_started_timestamp_seconds) * 1000",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,
@@ -83,7 +83,7 @@
             "type": "prometheus",
             "uid": "metrics"
           },
-          "expr": "max by (repository, run, title, event, status, url) (last_over_time(forgejo_pipeline_duration_seconds[$__range]))",
+          "expr": "max by (repository, run, title, event, status, url) (forgejo_pipeline_duration_seconds)",
           "legendFormat": "__auto",
           "range": false,
           "instant": true,
