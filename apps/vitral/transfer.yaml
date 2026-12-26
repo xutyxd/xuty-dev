@@ -1,9 +1,10 @@
-# Transfer service: moves the files between Block IO and each device, through direct connections (WebRTC).
+# Transfer services: they move the files between Block IO and each device, through direct connections. One for the
+# browsers (WebRTC) and another for the app (QUIC).
 #
-# It is in the network of the node because from the one of the pods nobody can be reached directly. No port is
-# open: it listens to nobody, it calls the API. The UDP ports of each connection only exist while it lasts, and
-# are encrypted. NetworkPolicies do not apply to it, so it has no database and no users: it only does what the
-# API signs.
+# They are in the network of the node because from the one of the pods nobody can be reached directly. No port is
+# open in the router. The UDP ports of the browsers only exist while each connection lasts; the app has one, which
+# only listens to whoever has a ticket of the API. Everything is encrypted. NetworkPolicies do not apply to them, so
+# they have no database and no users: they only do what the API signs.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -35,7 +36,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: transfer
-          image: vitral # the same one: both always have the same version
+          image: vitral # the same one: all of them always have the same version
           command: ["node", "dist/transfer/main.mjs"]
           env:
             - name: API_URL
@@ -71,6 +72,48 @@ spec:
               memory: 128Mi
             limits:
               memory: 1Gi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+        - name: quic
+          image: vitral
+          command: ["vitral-service"]
+          env:
+            - name: API_URL
+              value: http://vitral.vitral.svc.cluster.local:4301
+            - name: BLOCK_IO_URL
+              value: http://block-io.block-io.svc.cluster.local:8080
+            - name: BLOCK_IO_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vitral
+                  key: BLOCK_IO_TOKEN
+            - name: TRANSFER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vitral
+                  key: TRANSFER_SECRET
+            # Relays that put both sides in contact, and only if there is no other way carry the files (encrypted).
+            # Empty: the public ones of iroh. Several, separated by commas
+            - name: RELAY_URLS
+              value: ""
+            - name: ALIVE_FILE
+              value: /tmp/alive-quic
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "test $(( $(date +%s) - $(stat -c %Y /tmp/alive-quic) )) -lt 40"]
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              memory: 1Gi # 24 parts of 16 MiB at once, and what is on its way
           volumeMounts:
             - name: tmp
               mountPath: /tmp
