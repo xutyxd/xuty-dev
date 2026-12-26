@@ -5,7 +5,9 @@ kind: Kustomization
 resources:
   - xuty-dev
   - vitral
+  - litline
   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
   - ../secrets/xuty-dev/registry-pull.yaml # Hydra client pull-xuty-dev (dockerconfigjson)
   - ../secrets/vitral/registry-pull.yaml   # Hydra client pull-vitral (dockerconfigjson)
+  - ../secrets/litline/registry-pull.yaml  # Hydra client pull-litline (dockerconfigjson)
   - ../secrets/vitral/vitral.yaml          # database, Hydra client, Block IO and transfer service

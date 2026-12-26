@@ -45,6 +45,13 @@
       "mirror": "https://github.com/litline/vitral.git",
       "private": false,
       "actions": true
+    },
+    {
+      "name": "litline",
+      "seed": "https://github.com/litline/litline.git",
+      "mirror": "https://github.com/litline/litline.git",
+      "private": false,
+      "actions": true
     }
   ],
   "privileged_users": [

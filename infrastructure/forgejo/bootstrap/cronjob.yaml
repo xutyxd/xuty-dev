@@ -95,6 +95,9 @@ spec:
                 - name: actions-vitral
                   mountPath: /secrets/actions/vitral
                   readOnly: true
+                - name: actions-litline
+                  mountPath: /secrets/actions/litline
+                  readOnly: true
           volumes:
             - name: config
               configMap:
@@ -117,3 +120,6 @@ spec:
             - name: actions-vitral
               secret:
                 secretName: actions-vitral
+            - name: actions-litline
+              secret:
+                secretName: actions-litline

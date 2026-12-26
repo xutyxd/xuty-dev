@@ -102,3 +102,27 @@ spec:
   policy:
     semver:
       range: ">=1.0.0"
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: litline
+  namespace: flux-system
+spec:
+  image: registry.${BASE_DOMAIN}/litline
+  interval: 1m
+  insecure: true
+  secretRef:
+    name: registry-pull
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: litline
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: litline
+  policy:
+    semver:
+      range: ">=1.0.0"

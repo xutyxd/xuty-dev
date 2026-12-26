@@ -106,7 +106,7 @@ repository on other domains, that file is the only one to change.
 | Variable | Here | What is there |
 | --- | --- | --- |
 | `BASE_DOMAIN` | `xuty.dev` | The homelab: website, `git`, `registry`, `grafana` |
-| `LITLINE_DOMAIN` | `litline.dev` | The products of litline: Bia and Ory (`auth`, `api-auth`, `oauth`), `vitral`, and the ones to come |
+| `LITLINE_DOMAIN` | `litline.dev` | The products of litline: its website (the domain itself), Bia and Ory (`auth`, `api-auth`, `oauth`), `vitral`, and the ones to come |
 
 - Bia, Kratos and Hydra go together: the session cookie and the passkeys belong to their domain. Changing it signs
   everybody out and invalidates every passkey and security key.
@@ -340,7 +340,7 @@ same credentials in two Secrets, one for Hydra and one for whoever uses them:
 
 ```bash
 # Pipeline of a repository: ci-<repository>
-for REPO in xuty.dev bia block-io vitral; do
+for REPO in xuty.dev bia block-io vitral litline; do
   SECRET="$(openssl rand -hex 32)"
   ./sops-secret.sh -n "hydra-client-ci-$REPO" -N identity -l CLIENT_ID="ci-$REPO" -l CLIENT_SECRET="$SECRET"
   ./sops-secret.sh -n "actions-$REPO" -N forgejo -l REGISTRY_USERNAME="ci-$REPO" -l REGISTRY_PASSWORD="$SECRET"
@@ -358,6 +358,7 @@ pull-xuty-dev xuty-dev
 pull-identity identity
 pull-block-io block-io
 pull-vitral vitral
+pull-litline litline
 pull-flux flux-system
 EOF
 shred -u /tmp/config.json; unset SECRET
@@ -413,10 +414,11 @@ The tunnels are remotely managed: their routes live in the Cloudflare dashboard,
 | --- | --- | --- | --- |
 | `xuty.dev` | (empty) | `xuty.dev` | `http://traefik.kube-system.svc.cluster.local:80` |
 | `xuty.dev` | `*` | `xuty.dev` | `http://traefik.kube-system.svc.cluster.local:80` |
+| `litline.dev` | (empty) | `litline.dev` | `http://traefik.kube-system.svc.cluster.local:80` |
 | `litline.dev` | `*` | `litline.dev` | `http://traefik.kube-system.svc.cluster.local:80` |
 
 The empty subdomain is the root domain (Cloudflare uses CNAME flattening); `*` covers every subdomain.
-Check that the three DNS records exist and are proxied.
+Check that the four DNS records exist and are proxied.
 Each domain that sends emails has to be verified in the account of Resend its key belongs to: Bia sends from
 `litline.dev` (`kratos-smtp`) and the alerts from `xuty.dev` (`alertmanager-smtp`), each one with its own account. The free plan only certifies one level of
 subdomains: use flat names (`api-auth.litline.dev`, not `api.auth.litline.dev`).
@@ -553,7 +555,7 @@ read -rsp 'GitHub token: ' PAT; echo
 unset PAT
 ```
 
-A token only reaches one owner. Bia, Vitral and Block IO are in the organization `litline`, so they use
+A token only reaches one owner. Bia, Vitral, Block IO and the website of litline are in the organization `litline`, so they use
 another one with the same permissions and *Resource owner* `litline`. The bootstrap looks for it in
 `/secrets/mirrors/<owner>`, mounted in `cronjob.yaml`:
 

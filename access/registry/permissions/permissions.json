@@ -18,6 +18,10 @@
     "vitral": {
       "owners": ["ci-vitral"],
       "viewers": ["pull-vitral"]
+    },
+    "litline": {
+      "owners": ["ci-litline"],
+      "viewers": ["pull-litline"]
     }
   }
 }

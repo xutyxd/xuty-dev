@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Website of litline: https://litline.dev
+namespace: litline
+
+resources:
+  - ../base # generic Deployment/Service/Ingress
+  - namespace.yaml
+
+# Every resource name gets the prefix: the Service becomes "litline-app".
+namePrefix: litline-
+
+# Also added to the selectors, so the Service only targets the pods of this app.
+labels:
+  - pairs:
+      app: litline
+    includeSelectors: true
+
+patches:
+  - path: deployment-patch.yaml
+  - path: ingress-patch.yaml
+
+# Built by the pipeline of xuty-lab/litline. Flux changes the tag when there is a new version
+# (infrastructure/image-automation).
+images:
+  - name: nginx # placeholder of the base
+    newName: registry.${BASE_DOMAIN}/litline
+    newTag: 1.0.0 # {"$imagepolicy": "flux-system:litline:tag"}

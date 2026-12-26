@@ -23,6 +23,7 @@ resources:
   - ../secrets/forgejo/actions-bia.yaml
   - ../secrets/forgejo/actions-block-io.yaml
   - ../secrets/forgejo/actions-vitral.yaml
+  - ../secrets/forgejo/actions-litline.yaml
   - ../secrets/forgejo/runner-token.yaml                # same token in both namespaces
   - ../secrets/forgejo-runner/runner-token.yaml
   - ../secrets/flux-system/flux-bot.yaml                # same credentials as forgejo/flux-bot
