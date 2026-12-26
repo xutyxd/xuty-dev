@@ -5,8 +5,7 @@
 {{- $en := regexMatch "[?&]lang=en(&|$)" .RequestURL -}}
 {{- template "email" dict
   "lang"    (ternary "en" "es" $en)
-  "system"  "SYS.03 // RECOVER"
-  "tone"    "amber"
+  "tone"    "warning"
   "subject" (ternary "is the code to recover your ${LITLINE_DOMAIN} account" "es el código para recuperar tu cuenta de ${LITLINE_DOMAIN}" $en)
   "title"   (ternary "Recover account" "Recuperar cuenta" $en)
   "text"    (ternary "Enter this code to get back into your account." "Introduce este código para volver a entrar en tu cuenta." $en)

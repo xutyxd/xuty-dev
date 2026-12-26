@@ -1,4 +1,4 @@
-# Groups the alerts and sends the emails, with the same SMTP account as Kratos (Resend).
+# Groups the alerts and sends the emails, with the SMTP account of the domain below (Resend). Kratos has its own.
 global:
   smtp_smarthost: smtp.resend.com:465 # TLS from the start
   smtp_from: Homelab <no-reply@${BASE_DOMAIN}>

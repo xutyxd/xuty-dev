@@ -478,7 +478,7 @@ kubectl -n forgejo logs job/$(kubectl -n forgejo get jobs -o name | tail -1 | cu
   minutes) writes them to Keto, and removes any direct member of the role that is not in the list.
 - **Emails** live in `identity/kratos/courier`: one file per email with what it says, in Spanish and English, and
   three layouts for how it looks (subject, plain text, HTML), with the colors of
-  [Shell 84](https://github.com/xutyxd/shell-84). They use the language of the screens: Bia starts each flow with
+  [`@litline/design`](https://github.com/litline/design). They use the language of the screens: Bia starts each flow with
   `?lang=`. Kratos writes them while it answers the request, so a mistake in a template breaks that flow: try the
   change in a local Kratos before pushing it.
 - **Protecting a service with Ory** (no auth in the service itself): Traefik asks Oathkeeper's Decision

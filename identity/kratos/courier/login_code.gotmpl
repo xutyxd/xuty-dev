@@ -5,8 +5,7 @@
 {{- $en := regexMatch "[?&]lang=en(&|$)" .RequestURL -}}
 {{- template "email" dict
   "lang"    (ternary "en" "es" $en)
-  "system"  "SYS.01 // AUTH"
-  "tone"    "mint"
+  "tone"    "app"
   "subject" (ternary "is your ${LITLINE_DOMAIN} sign-in code" "es tu código para entrar en ${LITLINE_DOMAIN}" $en)
   "title"   (ternary "Sign in" "Iniciar sesión" $en)
   "text"    (ternary "Enter this code to sign in to your ${LITLINE_DOMAIN} account." "Introduce este código para entrar en tu cuenta de ${LITLINE_DOMAIN}." $en)

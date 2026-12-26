@@ -5,8 +5,7 @@
 {{- $en := regexMatch "[?&]lang=en(&|$)" .RequestURL -}}
 {{- template "email" dict
   "lang"    (ternary "en" "es" $en)
-  "system"  "SYS.03 // VERIFY"
-  "tone"    "mint"
+  "tone"    "app"
   "subject" (ternary "is the code to verify your email" "es el código para verificar tu correo" $en)
   "title"   (ternary "Verify email" "Verificar correo" $en)
   "text"    (ternary "Enter this code, or press the button, to confirm that this address is yours." "Introduce este código, o pulsa el botón, para confirmar que esta dirección es tuya." $en)

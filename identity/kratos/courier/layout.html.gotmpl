@@ -1,12 +1,13 @@
 {{- /*
-  The HTML of every email, with the look of Bia: colors and shapes of Shell 84 (styles/_tokens.scss). Email programs
-  do not have CSS variables, flexbox nor web fonts, so the colors are repeated here and the boxes are tables. The
-  styles of each element are the light theme; <style> has the dark one, for the programs that support it.
+  The HTML of every email, with the look of Bia: the rules and colors of @litline/design (styles/_tokens.scss). The
+  case has no color, the code is live data and goes in the glass, and only one line is lit. Email programs do not have
+  CSS variables, flexbox nor web fonts, so the colors are repeated here and the boxes are tables. The styles of each
+  element are the light theme; <style> has the dark one, for the programs that support it. The glass is always dark.
 */ -}}
 {{ define "email" -}}
 {{- $en := eq .lang "en" -}}
-{{- $tone := dict "accent" "#6fa894" "fill" "#dceee7" "ink" "#1b4336" -}}
-{{- if eq .tone "amber" }}{{ $tone = dict "accent" "#b8924a" "fill" "#f5ecd6" "ink" "#4d3911" }}{{ end -}}
+{{- $lit := "#3fd996" -}}
+{{- if eq .tone "warning" }}{{ $lit = "#ffc533" }}{{ end -}}
 <!doctype html>
 <html lang="{{ .lang }}">
 <head>
@@ -18,74 +19,70 @@
 <style>
   :root { color-scheme: light dark; }
   @media (prefers-color-scheme: dark) {
-    .page { background: #1e1d1a !important; }
-    .deck { background: #262420 !important; border-color: #46423a !important; border-bottom-color: #0d0c0a !important; }
-    .well { background: #161513 !important; border-color: #46423a !important; }
-    .rule { border-color: #46423a !important; }
-    .text, .text a { color: #eae4d7 !important; }
-    .soft, .soft a { color: #a8a092 !important; }
-    .mint { background: #213830 !important; color: #b9ded1 !important; }
-    .amber { background: #362c19 !important; color: #f5ecd6 !important; }
-    .code-mint { color: #b9ded1 !important; }
-    .code-amber { color: #d4ae66 !important; }
-    .key { background: #6fa894 !important; border-color: #6fa894 !important; border-bottom-color: #0d0c0a !important; color: #10241d !important; }
+    .page { background: #161717 !important; }
+    .text { color: #e8e6df !important; }
+    .soft, .soft a { color: #9c9e97 !important; }
+    .seam { border-color: #313433 !important; }
+    .key { background: #e8e6df !important; }
+    .key a { color: #161717 !important; }
+    .key-line { background: #12a066 !important; }
+    .cut { border-top-color: #161717 !important; }
   }
   @media (max-width: 480px) {
-    .pad { padding-left: 20px !important; padding-right: 20px !important; }
-    .code { font-size: 30px !important; letter-spacing: 6px !important; }
+    .side { padding-left: 20px !important; padding-right: 20px !important; }
+    .code { font-size: 32px !important; letter-spacing: 5px !important; }
   }
 </style>
 </head>
-<body class="page" style="margin:0;padding:0;background:#f3efe6;">
+<body class="page" style="margin:0;padding:0;background:#eceae5;">
 {{- /* What the list of emails shows after the subject */}}
 <div style="display:none;max-height:0;overflow:hidden;">{{ .text }}</div>
-<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3efe6;">
-<tr><td align="center" style="padding:32px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eceae5;">
+<tr><td class="side" align="center" style="padding:32px 24px 40px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
 
-  <tr><td style="padding:0 4px 16px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-      <td width="36"><img src="https://auth.${LITLINE_DOMAIN}/apple-touch-icon.png" width="36" height="36" alt="" style="display:block;border-radius:8px;"></td>
-      <td class="text" style="padding-left:10px;font:400 20px/26px Alata,'PT Sans','Trebuchet MS',Arial,sans-serif;color:#23211c;">Bia</td>
-      <td class="soft" align="right" style="font:600 12px/16px 'Source Code Pro',Menlo,Consolas,monospace;letter-spacing:0.8px;color:#5a554c;">{{ .system }}</td>
+  <tr><td class="seam" style="padding:0 0 16px;border-bottom:1px solid #c9c7bf;">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td width="32"><img src="https://auth.${LITLINE_DOMAIN}/apple-touch-icon.png" width="32" height="32" alt="" style="display:block;border-radius:7px;"></td>
+      <td class="text" style="padding-left:12px;font:400 20px/28px Saira,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#191a19;">Bia</td>
     </tr></table>
   </td></tr>
 
-  <tr><td class="deck" style="background:#f8f5ee;border:1px solid #c8c0b0;border-bottom:3px solid #c8c0b0;border-radius:10px;overflow:hidden;">
-    {{- /* The stripes of the crest of the helmet */}}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-      <td width="25%" height="6" style="background:#7d74a8;font-size:0;line-height:0;border-top-left-radius:9px;">&nbsp;</td>
-      <td width="25%" height="6" style="background:#c97a63;font-size:0;line-height:0;">&nbsp;</td>
-      <td width="25%" height="6" style="background:#b8924a;font-size:0;line-height:0;">&nbsp;</td>
-      <td width="25%" height="6" style="background:#6fa894;font-size:0;line-height:0;border-top-right-radius:9px;">&nbsp;</td>
-    </tr></table>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-      <tr><td class="pad text" style="padding:28px 32px 0;font:400 24px/30px Alata,'PT Sans','Trebuchet MS',Arial,sans-serif;color:#23211c;">{{ .title }}</td></tr>
-      <tr><td class="pad soft" style="padding:8px 32px 0;font:400 15px/22px 'PT Sans','Segoe UI',Helvetica,Arial,sans-serif;color:#5a554c;">{{ .text }}</td></tr>
-      <tr><td class="pad" style="padding:24px 32px 0;">
-        <table class="well" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eae4d7;border:1px solid #c8c0b0;border-radius:6px;">
-          <tr><td class="{{ .tone }}" align="center" style="padding:7px 12px;background:{{ $tone.fill }};border-bottom:1px solid {{ $tone.accent }};border-radius:5px 5px 0 0;font:600 12px/16px 'Source Code Pro',Menlo,Consolas,monospace;letter-spacing:0.8px;text-transform:uppercase;color:{{ $tone.ink }};">
-            {{- if $en }}Valid for {{ .minutes }} minutes{{ else }}Válido durante {{ .minutes }} minutos{{ end -}}
-          </td></tr>
-          {{- /* In one piece, so that it can be copied and phones offer to fill it in */}}
-          <tr><td class="code code-{{ .tone }}" align="center" style="padding:20px 8px 20px 16px;font:600 36px/44px 'Source Code Pro',Menlo,Consolas,monospace;letter-spacing:8px;color:{{ $tone.ink }};">{{ .code }}</td></tr>
-        </table>
-      </td></tr>
-      {{- if .url }}
-      <tr><td class="pad" align="center" style="padding:20px 32px 0;">
-        <a class="key" href="{{ .url }}" style="display:block;padding:10px 24px;background:#2f6857;border:1px solid #2f6857;border-bottom:3px solid #1b4336;border-radius:4px;font:700 15px/22px 'PT Sans','Segoe UI',Helvetica,Arial,sans-serif;color:#ffffff;text-decoration:none;">{{ .button }}</a>
-      </td></tr>
-      {{- end }}
-      <tr><td class="pad" style="padding:24px 32px 28px;">
-        <div class="rule soft" style="border-top:1px solid #d8d1c4;padding-top:16px;font:400 13px/20px 'PT Sans','Segoe UI',Helvetica,Arial,sans-serif;color:#5a554c;">
-          {{- if $en }}If you did not ask for it, ignore this email: without the code nobody can do anything. Never share it.{{ else }}Si no lo has pedido tú, ignora este correo: sin el código nadie puede hacer nada. No lo compartas nunca.{{ end -}}
-        </div>
+  <tr><td class="text" style="padding:32px 0 0;font:300 32px/38px Saira,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:-0.01em;color:#191a19;">{{ .title }}</td></tr>
+  <tr><td class="soft" style="padding:8px 0 0;font:400 15px/23px Saira,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#5c5e58;">{{ .text }}</td></tr>
+
+  <tr><td style="padding:24px 0 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0c100f;">
+      <tr>
+        <td style="padding:18px 0 0 20px;font:300 13px/21px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:#87928d;">{{ if $en }}Valid for{{ else }}Válido durante{{ end }}</td>
+        <td align="right" style="padding:18px 6px 0 0;font:300 13px/21px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:{{ $lit }};">{{ .minutes }} min</td>
+        {{- /* The corner cut off the glass: a triangle with the color of the page */}}
+        <td width="14" valign="top" style="width:14px;font-size:0;line-height:0;"><div class="cut" style="width:0;height:0;border-top:14px solid #eceae5;border-left:14px solid #0c100f;"></div></td>
+      </tr>
+      {{- /* In one piece, so that it can be copied and phones offer to fill it in */}}
+      <tr><td colspan="3" style="padding:14px 20px 22px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td class="code" style="padding:0 0 6px;border-bottom:2px solid {{ $lit }};font:300 38px/46px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:7px;color:#dbe3de;">{{ .code }}</td>
+        </tr></table>
       </td></tr>
     </table>
   </td></tr>
+  {{- if .url }}
 
-  <tr><td class="soft" align="center" style="padding:16px 4px 0;font:500 12px/18px 'Source Code Pro',Menlo,Consolas,monospace;color:#5a554c;">
-    BIA // <a href="https://auth.${LITLINE_DOMAIN}" style="color:#5a554c;">${LITLINE_DOMAIN}</a>
+  <tr><td style="padding:24px 0 0;">
+    <table class="key" role="presentation" cellpadding="0" cellspacing="0" style="background:#191a19;border-radius:2px;">
+      <tr><td colspan="2"><a href="{{ .url }}" style="display:block;padding:10px 20px 8px;font:500 14px/20px Saira,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f4f3ee;text-decoration:none;">{{ .button }}</a></td></tr>
+      <tr><td class="key-line" width="16%" height="2" style="background:#3fd996;font-size:0;line-height:0;">&nbsp;</td><td height="2" style="font-size:0;line-height:0;">&nbsp;</td></tr>
+    </table>
+  </td></tr>
+  {{- end }}
+
+  <tr><td class="soft" style="padding:24px 0 32px;font:400 13px/20px Saira,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#5c5e58;">
+    {{- if $en }}If you did not ask for it, ignore this email: without the code nobody can do anything. Never share it.{{ else }}Si no lo has pedido tú, ignora este correo: sin el código nadie puede hacer nada. No lo compartas nunca.{{ end -}}
+  </td></tr>
+
+  <tr><td class="seam soft" style="padding:16px 0 0;border-top:1px solid #c9c7bf;font:400 13px/20px Saira,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#5c5e58;">
+    Bia &middot; <a href="https://auth.${LITLINE_DOMAIN}" style="color:#5c5e58;">${LITLINE_DOMAIN}</a>
   </td></tr>
 
 </table>
