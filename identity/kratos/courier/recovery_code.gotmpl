@@ -1,8 +1,11 @@
 {{- /*
   What one email says; layout.*.gotmpl decide how it looks. Read three times: as the subject, the text and the HTML.
   Language: Bia starts every flow with ?lang=, and Kratos keeps that address. Without it, Spanish, like in Bia.
+  When an administrator sends it, Bia says the flow and the language in the transient payload. Anyone can write there:
+  only take from it what has the shape of a flow, never an address.
 */ -}}
-{{- $en := regexMatch "[?&]lang=en(&|$)" .RequestURL -}}
+{{- $en := or (regexMatch "[?&]lang=en(&|$)" .RequestURL) (eq (toString .TransientPayload.lang) "en") -}}
+{{- $flow := regexFind "^[0-9a-f-]{36}$" (toString .TransientPayload.flow) -}}
 {{- template "email" dict
   "lang"    (ternary "en" "es" $en)
   "tone"    "warning"
@@ -11,4 +14,6 @@
   "text"    (ternary "Enter this code to get back into your account." "Introduce este código para volver a entrar en tu cuenta." $en)
   "code"    .RecoveryCode
   "minutes" .ExpiresInMinutes
+  "url"     (ternary (printf "https://auth.${LITLINE_DOMAIN}/recovery?flow=%s" $flow) "" (ne $flow ""))
+  "button"  (ternary "Enter the code" "Introducir el código" $en)
 -}}
