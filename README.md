@@ -848,6 +848,15 @@ kubectl -n block-io scale statefulset block-io --replicas=1
 `POST /maintenance/verification` reads everything, and `GET` on the same address gives the result. Until it is
 fine keep the old volume, which is still intact. Then: `sudo lvremove ubuntu-vg/block-io`.
 
+**On this node** the data is on a 1 TB hard disk with a few bad sectors (serial `Z4Y3PACW`), until there is a good
+one. The area around them, 123 MB, is set aside when it is formatted, with their numbers in blocks of 4 KB counted
+from the start of the partition (`seq <first> <last> > bad.txt`, and `mkfs.ext4 -b 4096 -l bad.txt`). If
+`Current_Pending_Sector` goes over 48, the damage is growing: replace the disk.
+
+```bash
+sudo smartctl -A /dev/disk/by-id/ata-ST1000DM003-1ER162_Z4Y3PACW | grep -E "^ *(5|197|198) "
+```
+
 If the disk is not mounted the folder `data` is missing and Block IO does not start. That is on purpose: on an
 empty folder it would start as if it had never stored anything.
 

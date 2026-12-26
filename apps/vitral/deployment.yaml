@@ -78,7 +78,7 @@ spec:
             - name: DEFAULT_QUOTA
               value: 20GB
             - name: STORAGE_LIMIT
-              value: 80GB
+              value: 750GB # the disk of Block IO has 1 TB, and over 80 % there is an alert
           startupProbe: # the first start creates the tables
             httpGet:
               path: /health-check

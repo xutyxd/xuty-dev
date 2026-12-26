@@ -1533,9 +1533,9 @@
       "description": "100 % is one of the 8 cores of the node"
     },
     {
-      "id": 19,
+      "id": 27,
       "type": "row",
-      "title": "Health",
+      "title": "Disk",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1546,10 +1546,368 @@
       "panels": []
     },
     {
-      "id": 20,
+      "id": 28,
       "gridPos": {
         "x": 0,
         "y": 32,
+        "w": 4,
+        "h": 4
+      },
+      "type": "stat",
+      "title": "Size",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "expr": "max(node_filesystem_size_bytes{mountpoint=\"/srv/block-io\"})",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "bytes",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "description": "Of the volume of the data, `/srv/block-io`"
+    },
+    {
+      "id": 29,
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 4,
+        "h": 4
+      },
+      "type": "stat",
+      "title": "Full",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "expr": "max(100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/srv/block-io\"} / node_filesystem_size_bytes{mountpoint=\"/srv/block-io\"}))",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "#fbb315",
+                "value": 70
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 80
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "percent",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "description": "Over 80 % there is an email"
+    },
+    {
+      "id": 30,
+      "gridPos": {
+        "x": 4,
+        "y": 32,
+        "w": 10,
+        "h": 8
+      },
+      "type": "timeseries",
+      "title": "What the disk reads and writes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "expr": "sum(rate(node_disk_written_bytes_total[$__rate_interval]) * on (device) group_left () (label_replace(node_filesystem_size_bytes{mountpoint=\"/srv/block-io\"}, \"device\", \"$1\", \"device\", \"/dev/(sd[a-z]+)[0-9]*\") > bool 0))",
+          "legendFormat": "Written",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "expr": "sum(rate(node_disk_read_bytes_total[$__rate_interval]) * on (device) group_left () (label_replace(node_filesystem_size_bytes{mountpoint=\"/srv/block-io\"}, \"device\", \"$1\", \"device\", \"/dev/(sd[a-z]+)[0-9]*\") > bool 0))",
+          "legendFormat": "Read",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "Bps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "pointSize": 4,
+            "lineInterpolation": "linear",
+            "spanNulls": 120000,
+            "axisBorderShow": false,
+            "axisGridShow": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Written"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Read"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Only with the data on a disk of its own. It includes the weekly check, which reads everything."
+    },
+    {
+      "id": 31,
+      "gridPos": {
+        "x": 14,
+        "y": 32,
+        "w": 10,
+        "h": 8
+      },
+      "type": "timeseries",
+      "title": "Time the disk is busy",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "metrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "metrics"
+          },
+          "expr": "100 * sum(rate(node_disk_io_time_seconds_total[$__rate_interval]) * on (device) group_left () (label_replace(node_filesystem_size_bytes{mountpoint=\"/srv/block-io\"}, \"device\", \"$1\", \"device\", \"/dev/(sd[a-z]+)[0-9]*\") > bool 0))",
+          "legendFormat": "Busy",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "unit": "percent",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "auto",
+            "pointSize": 4,
+            "lineInterpolation": "linear",
+            "spanNulls": 120000,
+            "axisBorderShow": false,
+            "axisGridShow": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "max": 100
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Busy"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Close to 100 %, the disk is the limit"
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "Health",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 20,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
         "w": 4,
         "h": 4
       },
@@ -1630,7 +1988,7 @@
       "id": 21,
       "gridPos": {
         "x": 4,
-        "y": 32,
+        "y": 41,
         "w": 4,
         "h": 4
       },
@@ -1708,7 +2066,7 @@
       "id": 22,
       "gridPos": {
         "x": 8,
-        "y": 32,
+        "y": 41,
         "w": 4,
         "h": 4
       },
@@ -1786,7 +2144,7 @@
       "id": 23,
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 45,
         "w": 4,
         "h": 4
       },
@@ -1848,7 +2206,7 @@
       "id": 24,
       "gridPos": {
         "x": 4,
-        "y": 36,
+        "y": 45,
         "w": 4,
         "h": 4
       },
@@ -1911,7 +2269,7 @@
       "id": 25,
       "gridPos": {
         "x": 8,
-        "y": 36,
+        "y": 45,
         "w": 4,
         "h": 4
       },
@@ -1973,7 +2331,7 @@
       "id": 26,
       "gridPos": {
         "x": 12,
-        "y": 32,
+        "y": 41,
         "w": 12,
         "h": 8
       },
