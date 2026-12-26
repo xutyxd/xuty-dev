@@ -112,7 +112,9 @@ repository on other domains, that file is the only one to change.
   everybody out and invalidates every passkey and security key.
 - Forgejo and Grafana do not need to be in that domain: they send the user to Hydra and then keep their own session.
 - **A new variable goes in a commit of its own, before the manifests that use it.** Every layer starts at once with
-  each commit, and one that reads the ConfigMap before it is updated writes an empty value.
+  each commit, and one that reads the ConfigMap before it is updated fails until its next retry (10 minutes).
+- **`oauth.<litline domain>` has to answer before Forgejo starts**: it reads the configuration of Hydra through that
+  address, and without it its pod does not start. The tunnel, its routes and the DNS go first.
 
 Only the `${VAR}` form is substituted. Shell scripts embedded in manifests must use `$VAR`, or carry
 the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`.
@@ -378,7 +380,7 @@ not end up in the shell history:
 umask 077
 printf 'KRATOS_SMTP=%s\n' 'smtps://resend:re_...@smtp.resend.com:465' > /tmp/smtp.env
 ./sops-secret.sh -n kratos-smtp -N identity --env-file /tmp/smtp.env
-# The same key, without the rest of the URL, for the emails of the alerts
+# For the emails of the alerts, only the key. Here it is another one: each domain has its own account of Resend
 printf 'password=%s\n' 're_...' > /tmp/alerts.env
 ./sops-secret.sh -n alertmanager-smtp -N observability --env-file /tmp/alerts.env
 printf 'CLOUDFLARE_TOKEN=%s\n' 'eyJhIjoi...' > /tmp/tunnel.env
@@ -415,8 +417,8 @@ The tunnels are remotely managed: their routes live in the Cloudflare dashboard,
 
 The empty subdomain is the root domain (Cloudflare uses CNAME flattening); `*` covers every subdomain.
 Check that the three DNS records exist and are proxied.
-Each domain that sends emails has to be verified in Resend: both do, Bia from `litline.dev` and the alerts from
-`xuty.dev`. The free plan only certifies one level of
+Each domain that sends emails has to be verified in the account of Resend its key belongs to: Bia sends from
+`litline.dev` (`kratos-smtp`) and the alerts from `xuty.dev` (`alertmanager-smtp`), each one with its own account. The free plan only certifies one level of
 subdomains: use flat names (`api-auth.litline.dev`, not `api.auth.litline.dev`).
 
 ### 7. Bootstrap Flux
