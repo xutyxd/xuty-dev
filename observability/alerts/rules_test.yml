@@ -16,8 +16,9 @@ tests:
       - { series: node_memory_MemTotal_bytes, values: 100x2000 }
       - { series: node_memory_MemAvailable_bytes, values: 11x2000 }
       - { series: 'up{job="node", instance="node-exporter:9100"}', values: 1x2000 }
-      - { series: 'cloudflared_tunnel_ha_connections{pod="a"}', values: 0x2000 }
-      - { series: 'cloudflared_tunnel_ha_connections{pod="b"}', values: 4x2000 }
+      - { series: 'cloudflared_tunnel_ha_connections{tunnel="cloudflared", pod="a"}', values: 0x2000 }
+      - { series: 'cloudflared_tunnel_ha_connections{tunnel="cloudflared", pod="b"}', values: 4x2000 }
+      - { series: 'cloudflared_tunnel_ha_connections{tunnel="cloudflared-litline", pod="c"}', values: 4x2000 }
       - { series: 'kube_pod_container_status_restarts_total{namespace="n", pod="p", container="c"}', values: 0x600 1x600 2x800 }
       # It restarted long ago, and its metrics have just started to arrive
       - { series: 'kube_pod_container_status_restarts_total{namespace="n", pod="old", container="c"}', values: _x1480 4x520 }
@@ -51,6 +52,8 @@ tests:
       - { series: node_memory_MemAvailable_bytes, values: 9x2000 }
       - { series: 'up{job="node", instance="node-exporter:9100"}', values: 1x2000 }
       - { series: 'up{job="postgres", instance="p:9187"}', values: 0x2000 }
+      # The other tunnel sends no metrics: that this one works must not hide it
+      - { series: 'cloudflared_tunnel_ha_connections{tunnel="cloudflared-litline", pod="c"}', values: 4x2000 }
       - { series: 'kube_pod_container_status_restarts_total{namespace="n", pod="p", container="c"}', values: 0+1x2000 }
       - { series: 'kube_pod_container_status_waiting_reason{namespace="n", pod="q", container="c", reason="ImagePullBackOff"}', values: 1x2000 }
       - { series: 'kube_statefulset_replicas{namespace="database", statefulset="postgres"}', values: 1x2000 }
@@ -98,8 +101,8 @@ tests:
       - eval_time: 1h
         alertname: TunnelDown
         exp_alerts:
-          - exp_labels: { severity: critical }
-            exp_annotations: { summary: The Cloudflare tunnel has no connections, description: 'Nothing of the domain can be reached. kubectl -n cloudflared logs deploy/cloudflared' }
+          - exp_labels: { severity: critical, tunnel: cloudflared }
+            exp_annotations: { summary: The Cloudflare tunnel cloudflared has no connections, description: 'Nothing of its domain can be reached. kubectl -n cloudflared logs deploy/cloudflared' }
       - eval_time: 1h
         alertname: MetricsMissing
         exp_alerts:

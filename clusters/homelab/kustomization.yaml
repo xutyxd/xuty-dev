@@ -4,7 +4,7 @@ kind: Kustomization
 # is not applied.
 resources:
   - ../../bootstrap/flux-system # Flux manages its own controllers and Git source
-  - cluster-settings.yaml       # values of this cluster (BASE_DOMAIN)
+  - cluster-settings.yaml       # values of this cluster (its domains)
   # One Flux Kustomization per layer
   - prerequisites.yaml
   - database.yaml

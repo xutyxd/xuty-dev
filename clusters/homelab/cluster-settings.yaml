@@ -1,6 +1,9 @@
 # Values of this cluster, in ONE place. Every layer reads them with postBuild.substituteFrom, so the
-# manifests use ${BASE_DOMAIN} instead of a hard-coded domain. To install the repository on another
-# domain, this is the only file to change.
+# manifests use ${BASE_DOMAIN} instead of a hard-coded domain. To install the repository on other
+# domains, this is the only file to change.
+#   BASE_DOMAIN     the homelab: the website, git, registry, grafana
+#   LITLINE_DOMAIN  the products of litline: Bia and Ory (auth, api-auth, oauth), vitral. The session cookie and
+#                   the passkeys belong to this domain: changing it signs everybody out and invalidates the passkeys
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,3 +11,4 @@ metadata:
   namespace: flux-system
 data:
   BASE_DOMAIN: xuty.dev
+  LITLINE_DOMAIN: litline.dev

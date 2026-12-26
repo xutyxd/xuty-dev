@@ -53,13 +53,19 @@ groups:
         annotations:
           summary: '{{ $labels.namespace }}/{{ or $labels.deployment $labels.statefulset $labels.daemonset }} is not available'
           description: 'kubectl -n {{ $labels.namespace }} get pods, and kubectl describe the one that is not Ready.'
+      # Each tunnel by its Deployment; label_replace is the 0 of the one that sends no metrics at all
       - alert: TunnelDown
-        expr: (sum(cloudflared_tunnel_ha_connections) or vector(0)) == 0
+        expr: |
+          (
+            sum by (tunnel) (cloudflared_tunnel_ha_connections)
+              or label_replace(vector(0), "tunnel", "cloudflared", "", "")
+              or label_replace(vector(0), "tunnel", "cloudflared-litline", "", "")
+          ) == 0
         for: 5m
         labels: { severity: critical }
         annotations:
-          summary: The Cloudflare tunnel has no connections
-          description: 'Nothing of the domain can be reached. kubectl -n cloudflared logs deploy/cloudflared'
+          summary: 'The Cloudflare tunnel {{ $labels.tunnel }} has no connections'
+          description: 'Nothing of its domain can be reached. kubectl -n cloudflared logs deploy/{{ $labels.tunnel }}'
       # Without this metric the rules above would stay silent
       - alert: MetricsMissing
         expr: up == 0

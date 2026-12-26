@@ -280,7 +280,7 @@
         "h": 4
       },
       "type": "stat",
-      "title": "Tunnel",
+      "title": "Tunnels (the worst)",
       "datasource": {
         "type": "prometheus",
         "uid": "metrics"
@@ -292,7 +292,7 @@
             "type": "prometheus",
             "uid": "metrics"
           },
-          "expr": "sum(cloudflared_tunnel_ha_connections) or vector(0)",
+          "expr": "min(sum by (tunnel) (cloudflared_tunnel_ha_connections) or label_replace(vector(0), \"tunnel\", \"cloudflared\", \"\", \"\") or label_replace(vector(0), \"tunnel\", \"cloudflared-litline\", \"\", \"\"))",
           "legendFormat": "__auto",
           "range": false,
           "instant": true

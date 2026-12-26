@@ -12,7 +12,8 @@ resources:
   - image-automation
   - block-io         # file storage, on trial
   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
-  - ../secrets/cloudflared/cloudflared-credentials.yaml # tunnel token
+  - ../secrets/cloudflared/cloudflared-credentials.yaml # token of the tunnel of xuty.dev
+  - ../secrets/cloudflared/cloudflared-credentials-litline.yaml # and of the one of litline.dev
   - ../secrets/forgejo/forgejo-admin.yaml               # machine account (username, password)
   - ../secrets/forgejo/forgejo-oauth.yaml               # Hydra client of Forgejo (key, secret)
   - ../secrets/forgejo/github-mirror.yaml               # GitHub token of the push mirrors (username, token)

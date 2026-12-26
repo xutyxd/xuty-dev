@@ -54,6 +54,9 @@ scrape_configs:
       - source_labels: [__meta_kubernetes_pod_container_port_name]
         regex: metrics
         action: keep
+      # One Deployment per tunnel: cloudflared (xuty.dev) and cloudflared-litline (litline.dev)
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        target_label: tunnel
       - source_labels: [__meta_kubernetes_pod_name]
         target_label: pod
 

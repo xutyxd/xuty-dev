@@ -1,6 +1,7 @@
 # Cloudflare Tunnel client: opens OUTBOUND connections to Cloudflare, so no port of the router or the
 # node is exposed. The tunnel is remotely managed (run --token): its public hostnames (root domain and
-# wildcard -> Traefik) live in the Cloudflare dashboard, see README "Cloudflare Tunnel".
+# wildcard -> Traefik) live in the Cloudflare dashboard, see README "Cloudflare Tunnels".
+# This one is the tunnel of xuty.dev; ../litline reuses it for litline.dev.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

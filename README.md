@@ -55,7 +55,7 @@ bootstrap/
     gotk-sync.yaml           Git source + root Kustomization (./clusters/homelab)
 clusters/homelab/
   kustomization.yaml         What the root Kustomization applies, Flux itself included
-  cluster-settings.yaml      Values of this cluster (BASE_DOMAIN), read by every layer
+  cluster-settings.yaml      Values of this cluster (its domains), read by every layer
   <layer>.yaml               One Flux Kustomization per layer: dependsOn, SOPS decryption, substitutions
 prerequisites/               Secrets other layers read with postBuild.substituteFrom (ory-credentials)
 database/                    Shared PostgreSQL (static PV)
@@ -99,9 +99,20 @@ observability
 
 ### Values of the cluster in one place
 
-`clusters/homelab/cluster-settings.yaml` holds `BASE_DOMAIN`. Every layer reads it with
-`postBuild.substituteFrom`, so manifests use `${BASE_DOMAIN}` (`oauth.${BASE_DOMAIN}`, …). To install
-this repository on another domain, that file is the only one to change.
+`clusters/homelab/cluster-settings.yaml` holds the two domains. Every layer reads them with
+`postBuild.substituteFrom`, so manifests use the variables (`git.${BASE_DOMAIN}`, …). To install this
+repository on other domains, that file is the only one to change.
+
+| Variable | Here | What is there |
+| --- | --- | --- |
+| `BASE_DOMAIN` | `xuty.dev` | The homelab: website, `git`, `registry`, `grafana` |
+| `LITLINE_DOMAIN` | `litline.dev` | The products of litline: Bia and Ory (`auth`, `api-auth`, `oauth`), `vitral`, and the ones to come |
+
+- Bia, Kratos and Hydra go together: the session cookie and the passkeys belong to their domain. Changing it signs
+  everybody out and invalidates every passkey and security key.
+- Forgejo and Grafana do not need to be in that domain: they send the user to Hydra and then keep their own session.
+- **A new variable goes in a commit of its own, before the manifests that use it.** Every layer starts at once with
+  each commit, and one that reads the ConfigMap before it is updated writes an empty value.
 
 Only the `${VAR}` form is substituted. Shell scripts embedded in manifests must use `$VAR`, or carry
 the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`.
@@ -114,7 +125,7 @@ the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled`.
 | Flux CD | v2.10.2 | GitOps controllers. |
 | SOPS + age | sops 3.13 | Secrets encrypted in Git, decrypted by Flux in the cluster. |
 | Traefik | bundled with k3s | Ingress controller (entrypoint `web`, HTTP: Cloudflare terminates TLS). |
-| cloudflared | 2026.12.2 | Cloudflare Tunnel client. |
+| cloudflared | 2026.12.2 | Cloudflare Tunnel client, one Deployment per tunnel. |
 | PostgreSQL | 17.12-alpine | Database of Ory. |
 | Ory Kratos / Hydra / Keto / Oathkeeper | charts 0.64.0 (v26.2.0) | Identity, OAuth2/OIDC, permissions, access decisions. |
 | Forgejo | 15.0.14 LTS (chart 17.3.5) | Git server, source of truth of this repository. SQLite. |
@@ -363,7 +374,7 @@ not end up in the shell history:
 
 ```bash
 # SMTP for Kratos (recovery and verification emails), e.g. Resend: smtps://resend:<api-key>@smtp.resend.com:465
-# Cloudflare Tunnel token (step 6)
+# Cloudflare Tunnel tokens, one per domain (step 6)
 umask 077
 printf 'KRATOS_SMTP=%s\n' 'smtps://resend:re_...@smtp.resend.com:465' > /tmp/smtp.env
 ./sops-secret.sh -n kratos-smtp -N identity --env-file /tmp/smtp.env
@@ -372,6 +383,8 @@ printf 'password=%s\n' 're_...' > /tmp/alerts.env
 ./sops-secret.sh -n alertmanager-smtp -N observability --env-file /tmp/alerts.env
 printf 'CLOUDFLARE_TOKEN=%s\n' 'eyJhIjoi...' > /tmp/tunnel.env
 ./sops-secret.sh -n cloudflared-credentials -N cloudflared --env-file /tmp/tunnel.env
+printf 'CLOUDFLARE_TOKEN=%s\n' 'eyJhIjoi...' > /tmp/tunnel.env # the one of LITLINE_DOMAIN
+./sops-secret.sh -n cloudflared-credentials-litline -N cloudflared --env-file /tmp/tunnel.env
 shred -u /tmp/smtp.env /tmp/alerts.env /tmp/tunnel.env
 ```
 
@@ -385,22 +398,26 @@ Change a value later without ever writing the file in plain text:
 Never run `sops --decrypt --in-place`: a plain-text Secret in the working tree ends up in a commit.
 `--dry-run` prints the Secret in plain text: use it only to check, never paste its output.
 
-### 6. Cloudflare Tunnel
+### 6. Cloudflare Tunnels
 
-In *Cloudflare Zero Trust → Networks → Tunnels → Create a tunnel (Cloudflared)*, name it and copy its
-token (`eyJhIjoi...`) into the `cloudflared-credentials` Secret (step 5).
+In *Cloudflare Zero Trust → Networks → Tunnels → Create a tunnel (Cloudflared)*, create one per
+domain and copy each token (`eyJhIjoi...`) into its Secret (step 5): `cloudflared-credentials` for `xuty.dev`,
+`cloudflared-credentials-litline` for `litline.dev`.
 
-The tunnel is remotely managed: its routes live in the Cloudflare dashboard, not in Git. Add two
+The tunnels are remotely managed: their routes live in the Cloudflare dashboard, not in Git. Add these
 *published applications*:
 
-| Subdomain | Domain | Service URL |
-| --- | --- | --- |
-| (empty) | `xuty.dev` | `http://traefik.kube-system.svc.cluster.local:80` |
-| `*` | `xuty.dev` | `http://traefik.kube-system.svc.cluster.local:80` |
+| Tunnel | Subdomain | Domain | Service URL |
+| --- | --- | --- | --- |
+| `xuty.dev` | (empty) | `xuty.dev` | `http://traefik.kube-system.svc.cluster.local:80` |
+| `xuty.dev` | `*` | `xuty.dev` | `http://traefik.kube-system.svc.cluster.local:80` |
+| `litline.dev` | `*` | `litline.dev` | `http://traefik.kube-system.svc.cluster.local:80` |
 
 The empty subdomain is the root domain (Cloudflare uses CNAME flattening); `*` covers every subdomain.
-Check that both DNS records exist and are proxied. The free plan only certifies one level of
-subdomains: use flat names (`api-auth.xuty.dev`, not `api.auth.xuty.dev`).
+Check that the three DNS records exist and are proxied.
+Each domain that sends emails has to be verified in Resend: both do, Bia from `litline.dev` and the alerts from
+`xuty.dev`. The free plan only certifies one level of
+subdomains: use flat names (`api-auth.litline.dev`, not `api.auth.litline.dev`).
 
 ### 7. Bootstrap Flux
 
@@ -433,8 +450,8 @@ succeeds and the cluster follows Forgejo from then on. Nothing to do by hand.
 flux get kustomizations          # every layer Ready
 flux get helmreleases -A         # kratos, hydra, keto, oathkeeper Ready
 kubectl -n identity get pods
-curl -s https://api-auth.xuty.dev/health/ready     # Kratos
-curl -s https://oauth.xuty.dev/.well-known/openid-configuration | head -c 300   # Hydra
+curl -s https://api-auth.litline.dev/health/ready     # Kratos
+curl -s https://oauth.litline.dev/.well-known/openid-configuration | head -c 300   # Hydra
 flux get sources git             # flux-system follows Forgejo (http://forgejo-http...)
 kubectl -n forgejo logs job/$(kubectl -n forgejo get jobs -o name | tail -1 | cut -d/ -f2)  # bootstrap
 ```
@@ -443,11 +460,11 @@ kubectl -n forgejo logs job/$(kubectl -n forgejo get jobs -o name | tail -1 | cu
 
 | Component | Role | Exposure |
 | --- | --- | --- |
-| Kratos | Identities, login, registration, recovery, verification | `api-auth.<domain>` (public API only) |
-| Hydra | OAuth2 / OpenID Connect provider | `oauth.<domain>` (public endpoint only) |
+| Kratos | Identities, login, registration, recovery, verification | `api-auth.<litline domain>` (public API only) |
+| Hydra | OAuth2 / OpenID Connect provider | `oauth.<litline domain>` (public endpoint only) |
 | Keto | Permissions (OPL model in `identity/keto/namespaces.keto.ts`) | Internal |
 | Oathkeeper | Access decisions (Decision API, used by Traefik ForwardAuth) | Internal |
-| [Bia](https://github.com/litline/bia) | Screens of Kratos and Hydra, account and administration panel (`/admin`) | `auth.<domain>` |
+| [Bia](https://github.com/litline/bia) | Screens of Kratos and Hydra, account and administration panel (`/admin`) | `auth.<litline domain>` |
 
 - The admin APIs of Kratos (4434) and Hydra (4445) are **never** exposed. NetworkPolicies limit which
   pod can reach which port.
@@ -735,7 +752,7 @@ Prometheus with much less memory. Only Grafana is exposed, at `grafana.<domain>`
 
 | Dashboard | What it shows |
 | --- | --- |
-| Homelab Overview | Home page: alerts, node, cluster, Traefik and tunnel |
+| Homelab Overview | Home page: alerts, node, cluster, Traefik and tunnels |
 | Visits | Who visits the websites, on a map, by domain |
 | Deployments | Pipelines, what Flux applied and what it could not |
 | Data | Backups, Postgres and the space of each volume |
@@ -755,7 +772,7 @@ Nothing is added to the websites: no scripts, no cookies. Traefik writes one lin
 (`infrastructure/traefik`), without the query string, and Cloudflare tells it where the visitor is. A visit is
 a page that was served, so images, scripts and errors do not count.
 
-Two settings of the Cloudflare dashboard, in the domain:
+Two settings of the Cloudflare dashboard, in each domain:
 
 1. *Rules → Settings → Managed Transforms → Add visitor location headers*: city and coordinates. Without it
    there is only the country, and the map is empty.
@@ -779,7 +796,7 @@ and the look of the emails, the same as the ones of Kratos, in `email.tmpl`:
 | About | When |
 | --- | --- |
 | Node | A disk over 80 %, less than 10 % of memory free, the backup disk is not mounted |
-| Cluster | A container that does not stay up, a service that is not available, the tunnel without connections, metrics that stop arriving |
+| Cluster | A container that does not stay up, a service that is not available, a tunnel without connections, metrics that stop arriving |
 | Flux | Something in Git that cannot be applied |
 | Backups | A failed one, more than 26 hours without a good one, more than 8 days without a restore test |
 
@@ -872,7 +889,7 @@ empty folder it would start as if it had never stored anything.
 
 ## Vitral
 
-[Vitral](https://git.xuty.dev/xuty-lab/vitral) (`apps/vitral`, `https://vitral.xuty.dev`) keeps files in Block IO.
+[Vitral](https://git.xuty.dev/xuty-lab/vitral) (`apps/vitral`, `https://vitral.litline.dev`) keeps files in Block IO.
 **On trial**, like it, and without backups.
 
 The files do not go through the tunnel: each browser connects directly with `vitral-transfer`, which is in the network

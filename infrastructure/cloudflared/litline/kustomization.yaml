@@ -1,0 +1,20 @@
+# Tunnel of litline.dev: the same connector with another name and another token.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../connector
+
+nameSuffix: -litline
+labels:
+  - pairs:
+      app: cloudflared-litline
+    includeSelectors: true # each Deployment only sees its own pods
+
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/valueFrom/secretKeyRef/name
+        value: cloudflared-credentials-litline

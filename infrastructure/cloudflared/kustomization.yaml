@@ -5,6 +5,7 @@ namespace: cloudflared
 
 resources:
   - namespace.yaml
-  - deployment.yaml
+  - connector # tunnel of xuty.dev
+  - litline   # tunnel of litline.dev
   - service-metrics.yaml
   - networkpolicy.yaml

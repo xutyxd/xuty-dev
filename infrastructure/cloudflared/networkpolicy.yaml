@@ -6,9 +6,7 @@ metadata:
   name: cloudflared
   namespace: cloudflared
 spec:
-  podSelector:
-    matchLabels:
-      app: cloudflared
+  podSelector: {} # the connectors of every tunnel
   policyTypes: ["Ingress"]
   ingress:
     - from:
