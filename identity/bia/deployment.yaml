@@ -1,5 +1,5 @@
 # Bia: self-service screens (login, registration, account...), login and consent of Hydra, and the
-# administration panel of Kratos, Hydra and Keto. Source: https://github.com/xutyxd/bia
+# administration panel of Kratos, Hydra and Keto. Source: https://github.com/litline/bia
 apiVersion: apps/v1
 kind: Deployment
 metadata:

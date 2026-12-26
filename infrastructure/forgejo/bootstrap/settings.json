@@ -27,22 +27,22 @@
     },
     {
       "name": "bia",
-      "seed": "https://github.com/xutyxd/bia.git",
-      "mirror": "https://github.com/xutyxd/bia.git",
+      "seed": "https://github.com/litline/bia.git",
+      "mirror": "https://github.com/litline/bia.git",
       "private": false,
       "actions": true
     },
     {
       "name": "block-io",
-      "seed": "https://github.com/xutyxd/block-io.git",
-      "mirror": "https://github.com/xutyxd/block-io.git",
+      "seed": "https://github.com/litline/block-io.git",
+      "mirror": "https://github.com/litline/block-io.git",
       "private": false,
       "actions": true
     },
     {
       "name": "vitral",
-      "seed": "https://github.com/xutyxd/vitral.git",
-      "mirror": "https://github.com/xutyxd/vitral.git",
+      "seed": "https://github.com/litline/vitral.git",
+      "mirror": "https://github.com/litline/vitral.git",
       "private": false,
       "actions": true
     }

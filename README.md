@@ -447,7 +447,7 @@ kubectl -n forgejo logs job/$(kubectl -n forgejo get jobs -o name | tail -1 | cu
 | Hydra | OAuth2 / OpenID Connect provider | `oauth.<domain>` (public endpoint only) |
 | Keto | Permissions (OPL model in `identity/keto/namespaces.keto.ts`) | Internal |
 | Oathkeeper | Access decisions (Decision API, used by Traefik ForwardAuth) | Internal |
-| [Bia](https://github.com/xutyxd/bia) | Screens of Kratos and Hydra, account and administration panel (`/admin`) | `auth.<domain>` |
+| [Bia](https://github.com/litline/bia) | Screens of Kratos and Hydra, account and administration panel (`/admin`) | `auth.<domain>` |
 
 - The admin APIs of Kratos (4434) and Hydra (4445) are **never** exposed. NetworkPolicies limit which
   pod can reach which port.
@@ -524,13 +524,23 @@ created by the bootstrap CronJob). Push only to Forgejo: the mirror overwrites w
 and **deletes the branches and tags that Forgejo does not have**. Versions are always created in Forgejo.
 `"mirror": null` stops it and leaves GitHub as it is.
 
-The token is a GitHub fine-grained token with access to every mirrored repository, and the permissions
+The token is a GitHub fine-grained token with access to the mirrored repositories of `xutyxd`, and the permissions
 *Contents: read and write* and *Workflows: read and write* (without the second one, GitHub rejects any
 commit that touches `.github/workflows`):
 
 ```bash
 read -rsp 'GitHub token: ' PAT; echo
 ./sops-secret.sh -n github-mirror -N forgejo -l username=xutyxd -l token="$PAT"
+unset PAT
+```
+
+A token only reaches one owner. Bia, Vitral and Block IO are in the organization `litline`, so they use
+another one with the same permissions and *Resource owner* `litline`. The bootstrap looks for it in
+`/secrets/mirrors/<owner>`, mounted in `cronjob.yaml`:
+
+```bash
+read -rsp 'GitHub token of litline: ' PAT; echo
+./sops-secret.sh -n github-mirror-litline -N forgejo -l username=xutyxd -l token="$PAT"
 unset PAT
 ```
 

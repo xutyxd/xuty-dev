@@ -78,6 +78,10 @@ spec:
                 - name: flux-bot
                   mountPath: /secrets/users/flux-bot
                   readOnly: true
+                # GitHub account and token of the mirrors to github.com/litline
+                - name: github-mirror-litline
+                  mountPath: /secrets/mirrors/litline
+                  readOnly: true
                 # Actions secrets of each repository: one file per secret
                 - name: actions-xuty-dev-web
                   mountPath: /secrets/actions/xuty.dev
@@ -98,6 +102,9 @@ spec:
             - name: flux-bot
               secret:
                 secretName: flux-bot
+            - name: github-mirror-litline
+              secret:
+                secretName: github-mirror-litline
             - name: actions-xuty-dev-web
               secret:
                 secretName: actions-xuty.dev

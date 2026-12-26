@@ -16,6 +16,7 @@ resources:
   - ../secrets/forgejo/forgejo-admin.yaml               # machine account (username, password)
   - ../secrets/forgejo/forgejo-oauth.yaml               # Hydra client of Forgejo (key, secret)
   - ../secrets/forgejo/github-mirror.yaml               # GitHub token of the push mirrors (username, token)
+  - ../secrets/forgejo/github-mirror-litline.yaml       # the same for the organization litline
   - ../secrets/forgejo/flux-bot.yaml                    # machine user of Flux (username, password)
   - ../secrets/forgejo/actions-xuty.dev.yaml            # Actions secrets of each repository
   - ../secrets/forgejo/actions-bia.yaml

@@ -8,7 +8,9 @@
    SECRETS/actions/<repository>/.
 4. Every repository with a "mirror" URL has a push mirror to it: Forgejo pushes each commit there.
    The mirror is a full copy: anything that only exists on the other side (tags included) is deleted.
-   With "mirror": null its push mirrors are removed, and the other side is left alone.
+   A GitHub token only reaches one owner: the account and token of an owner other than the default one
+   are in SECRETS/mirrors/<owner>/ (username, token).
+   Push mirrors to any other URL are removed, and the other side is left alone. With "mirror": null, all.
 5. Every privileged user that already has an account (created on their first Ory login) is an
    administrator, unrestricted, can create repositories and is an owner of the organization. A user
    who never logged in is skipped and picked up by a later run.
@@ -23,6 +25,7 @@ import pathlib
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 BASE = os.environ["FORGEJO_URL"].rstrip("/")
@@ -146,23 +149,31 @@ def ensure_repos():
                 print(f"repo {owner}/{repo['name']}: Actions secret {file.name} set")
 
 
+def mirror_credentials(target):
+    owner = urllib.parse.urlsplit(target).path.split("/")[1]
+    folder = SECRETS / "mirrors" / owner
+    if folder.is_dir():
+        return (folder / "username").read_text().strip(), (folder / "token").read_text().strip()
+    return os.environ["MIRROR_USERNAME"], os.environ["MIRROR_TOKEN"]
+
+
 def ensure_push_mirrors():
     owner = SETTINGS["org"]["name"]
     for repo in SETTINGS["repos"]:
         target = repo["mirror"]
         path = f"/repos/{owner}/{repo['name']}"
-        if not target:
-            _, mirrors = call("GET", f"{path}/push_mirrors", absent=())
-            for mirror in mirrors or []:
+        _, mirrors = call("GET", f"{path}/push_mirrors", absent=())
+        for mirror in mirrors or []:
+            if mirror["remote_address"] != target:
                 call("DELETE", f"{path}/push_mirrors/{mirror['remote_name']}")
                 print(f"mirror {mirror['remote_address']}: not declared, removed")
+        if not target:
             continue
         _, info = call("GET", path, absent=())
         if info["empty"]:
             # Mirroring an empty repository would delete everything on the other side.
             print(f"mirror {target}: {owner}/{repo['name']} is empty, skipped")
             continue
-        _, mirrors = call("GET", f"{path}/push_mirrors", absent=())
         healthy = False
         for mirror in mirrors or []:
             if mirror["remote_address"] != target:
@@ -176,10 +187,11 @@ def ensure_push_mirrors():
         if healthy:
             print(f"mirror {target}: up to date")
             continue
+        username, token = mirror_credentials(target)
         call("POST", f"{path}/push_mirrors", {
             "remote_address": target,
-            "remote_username": os.environ["MIRROR_USERNAME"],
-            "remote_password": os.environ["MIRROR_TOKEN"],
+            "remote_username": username,
+            "remote_password": token,
             "interval": "8h0m0s",
             "sync_on_commit": True,
         }, absent=())
