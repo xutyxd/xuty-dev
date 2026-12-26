@@ -8,7 +8,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: auth.${BASE_DOMAIN}
+    - host: auth.${LITLINE_DOMAIN}
       http:
         paths:
           - path: /

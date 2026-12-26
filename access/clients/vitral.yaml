@@ -1,4 +1,4 @@
-# Hydra client of Vitral: people log in to vitral.<domain> with Ory (authorization code flow). Who can enter is
+# Hydra client of Vitral: people log in to vitral.<litline domain> with Ory (authorization code flow). Who can enter is
 # decided by Keto: `use` on Application:vitral.
 # Vitral reads the same secret from secrets/vitral/vitral.yaml.
 apiVersion: hydra.ory.sh/v1alpha1
@@ -15,9 +15,9 @@ spec:
     - code
   scope: openid offline_access email profile
   redirectUris:
-    - https://vitral.${BASE_DOMAIN}/auth/callback
+    - https://vitral.${LITLINE_DOMAIN}/auth/callback
   postLogoutRedirectUris:
-    - https://vitral.${BASE_DOMAIN}/
+    - https://vitral.${LITLINE_DOMAIN}/
   tokenEndpointAuthMethod: client_secret_basic
   # First-party application: Bia does not ask the user to grant consent.
   skipConsent: true

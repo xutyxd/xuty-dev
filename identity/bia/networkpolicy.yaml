@@ -1,4 +1,4 @@
-# Bia reaches every admin API of Ory: only Traefik (auth.<domain>) can reach Bia.
+# Bia reaches every admin API of Ory: only Traefik (auth.<litline domain>) can reach Bia.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

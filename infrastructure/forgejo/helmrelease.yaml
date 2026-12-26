@@ -127,7 +127,7 @@ spec:
         - name: ory
           provider: openidConnect
           existingSecret: forgejo-oauth
-          autoDiscoverUrl: https://oauth.${BASE_DOMAIN}/.well-known/openid-configuration
+          autoDiscoverUrl: https://oauth.${LITLINE_DOMAIN}/.well-known/openid-configuration
 
       # app.ini, one YAML block per section (keys in caps).
       config:

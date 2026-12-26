@@ -9,7 +9,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: oauth.${BASE_DOMAIN}
+    - host: oauth.${LITLINE_DOMAIN}
       http:
         paths:
           - path: /

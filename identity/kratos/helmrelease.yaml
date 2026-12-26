@@ -37,12 +37,12 @@ spec:
 
         serve:
           public:
-            base_url: https://api-auth.${BASE_DOMAIN}/
+            base_url: https://api-auth.${LITLINE_DOMAIN}/
             cors:
               enabled: true
               allowed_origins:
-                - "https://${BASE_DOMAIN}"
-                - "https://*.${BASE_DOMAIN}"
+                - "https://${LITLINE_DOMAIN}"
+                - "https://*.${LITLINE_DOMAIN}"
               allowed_methods: [POST, GET, PUT, PATCH, DELETE]
               allowed_headers: [Authorization, Content-Type]
               allow_credentials: true
@@ -50,7 +50,7 @@ spec:
             base_url: http://kratos-admin.identity.svc.cluster.local
 
         cookies:
-          domain: ${BASE_DOMAIN}
+          domain: ${LITLINE_DOMAIN}
           path: /
           same_site: Lax
           # No "secure" key on purpose: Kratos already sets Secure when it does not run with --dev.
@@ -58,11 +58,10 @@ spec:
           # value ("true" or true) keeps Kratos from starting.
 
         selfservice:
-          # The screens (ui_url) are served by Bia at auth.${BASE_DOMAIN} (identity/bia).
-          default_browser_return_url: https://${BASE_DOMAIN}/
+          # The screens (ui_url) are served by Bia at auth.${LITLINE_DOMAIN} (identity/bia).
+          default_browser_return_url: https://auth.${LITLINE_DOMAIN}/
           allowed_return_urls:
-            - https://${BASE_DOMAIN}
-            - https://auth.${BASE_DOMAIN}
+            - https://auth.${LITLINE_DOMAIN}
           methods:
             password:
               enabled: true
@@ -75,49 +74,49 @@ spec:
               enabled: true
               config:
                 rp:
-                  display_name: ${BASE_DOMAIN}
-                  id: ${BASE_DOMAIN} # changing it invalidates every registered passkey and key
+                  display_name: ${LITLINE_DOMAIN}
+                  id: ${LITLINE_DOMAIN} # changing it invalidates every registered passkey and key
                   origins:
-                    - https://auth.${BASE_DOMAIN}
+                    - https://auth.${LITLINE_DOMAIN}
             # Second factors: security keys, authenticator app and backup codes
             webauthn:
               enabled: true
               config:
                 passwordless: false
                 rp:
-                  display_name: ${BASE_DOMAIN}
-                  id: ${BASE_DOMAIN}
+                  display_name: ${LITLINE_DOMAIN}
+                  id: ${LITLINE_DOMAIN}
                   origins:
-                    - https://auth.${BASE_DOMAIN}
+                    - https://auth.${LITLINE_DOMAIN}
             totp:
               enabled: true
               config:
-                issuer: ${BASE_DOMAIN}
+                issuer: ${LITLINE_DOMAIN}
             lookup_secret:
               enabled: true
           flows:
             error:
-              ui_url: https://auth.${BASE_DOMAIN}/error
+              ui_url: https://auth.${LITLINE_DOMAIN}/error
             login:
-              ui_url: https://auth.${BASE_DOMAIN}/login
+              ui_url: https://auth.${LITLINE_DOMAIN}/login
             registration:
               enabled: true
-              ui_url: https://auth.${BASE_DOMAIN}/registration
+              ui_url: https://auth.${LITLINE_DOMAIN}/registration
               enable_legacy_one_step: false # traits first, then the credential
             settings:
-              ui_url: https://auth.${BASE_DOMAIN}/settings
+              ui_url: https://auth.${LITLINE_DOMAIN}/settings
               required_aal: highest_available
             recovery:
               enabled: true
-              ui_url: https://auth.${BASE_DOMAIN}/recovery
+              ui_url: https://auth.${LITLINE_DOMAIN}/recovery
               use: code
             verification:
               enabled: true
-              ui_url: https://auth.${BASE_DOMAIN}/verification
+              ui_url: https://auth.${LITLINE_DOMAIN}/verification
               use: code
             logout:
               after:
-                default_browser_return_url: https://${BASE_DOMAIN}/
+                default_browser_return_url: https://auth.${LITLINE_DOMAIN}/
 
         session:
           lifespan: 24h
@@ -125,7 +124,7 @@ spec:
           whoami:
             required_aal: highest_available
           cookie:
-            domain: ${BASE_DOMAIN}
+            domain: ${LITLINE_DOMAIN}
             same_site: Lax
 
         identity:
@@ -138,7 +137,7 @@ spec:
           template_override_path: /etc/kratos/courier # see extraVolumes
           smtp:
             connection_uri: "" # the real URI comes from COURIER_SMTP_CONNECTION_URI (see extraEnv)
-            from_address: no-reply@${BASE_DOMAIN}
+            from_address: no-reply@${LITLINE_DOMAIN}
             from_name: Bia
 
         # Kratos <-> Hydra: Kratos accepts Hydra login challenges through Hydra's admin API.

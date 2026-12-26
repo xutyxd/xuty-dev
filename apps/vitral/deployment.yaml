@@ -37,10 +37,10 @@ spec:
               containerPort: 4301
           env:
             - name: PUBLIC_URL
-              value: https://vitral.${BASE_DOMAIN}
+              value: https://vitral.${LITLINE_DOMAIN}
             # Angular answers 400 to any other Host
             - name: NG_ALLOWED_HOSTS
-              value: localhost,vitral.${BASE_DOMAIN}
+              value: localhost,vitral.${LITLINE_DOMAIN}
             - name: DATABASE_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -50,7 +50,7 @@ spec:
               value: postgres://vitral:$(DATABASE_PASSWORD)@postgres.database.svc.cluster.local:5432/vitral
             # The public address: it has to be the one Hydra signs
             - name: OAUTH_ISSUER_URL
-              value: https://oauth.${BASE_DOMAIN}/
+              value: https://oauth.${LITLINE_DOMAIN}/
             - name: OAUTH_CLIENT_ID
               value: vitral
             - name: OAUTH_CLIENT_SECRET
@@ -61,7 +61,7 @@ spec:
             - name: KETO_READ_URL
               value: http://keto-read.identity.svc.cluster.local
             - name: AUTH_URL # Bia, in the browser: the account, and who gives the permissions
-              value: https://auth.${BASE_DOMAIN}
+              value: https://auth.${LITLINE_DOMAIN}
             - name: BLOCK_IO_URL # to delete and to clean
               value: http://block-io.block-io.svc.cluster.local:8080
             - name: BLOCK_IO_TOKEN

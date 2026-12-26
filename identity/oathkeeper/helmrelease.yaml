@@ -110,7 +110,7 @@ spec:
             redirect:
               enabled: true
               config:
-                to: https://auth.${BASE_DOMAIN}/login
+                to: https://auth.${LITLINE_DOMAIN}/login
                 return_to_query_param: return_to
                 when:
                   - error:

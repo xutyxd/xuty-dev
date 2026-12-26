@@ -39,8 +39,8 @@ spec:
             cors:
               enabled: true
               allowed_origins:
-                - "https://${BASE_DOMAIN}"
-                - "https://*.${BASE_DOMAIN}"
+                - "https://${LITLINE_DOMAIN}"
+                - "https://*.${LITLINE_DOMAIN}"
               allowed_methods: [GET, POST, PUT, PATCH, DELETE]
               allowed_headers: [Authorization, Content-Type]
               allow_credentials: false
@@ -50,15 +50,15 @@ spec:
 
         urls:
           self:
-            issuer: https://oauth.${BASE_DOMAIN}/
-          # Hydra delegates login/consent/logout to Bia (auth.<domain>, identity/bia). Bia accepts the
+            issuer: https://oauth.${LITLINE_DOMAIN}/
+          # Hydra delegates login/consent/logout to Bia (auth.<litline domain>, identity/bia). Bia accepts the
           # Kratos login itself and reports it to Hydra through the admin API (4445).
           # client_credentials (machine to machine) never goes through these screens.
-          login: https://auth.${BASE_DOMAIN}/oauth2/login
-          consent: https://auth.${BASE_DOMAIN}/oauth2/consent
-          logout: https://auth.${BASE_DOMAIN}/oauth2/logout
-          registration: https://auth.${BASE_DOMAIN}/oauth2/registration
-          post_logout_redirect: https://auth.${BASE_DOMAIN}/login
+          login: https://auth.${LITLINE_DOMAIN}/oauth2/login
+          consent: https://auth.${LITLINE_DOMAIN}/oauth2/consent
+          logout: https://auth.${LITLINE_DOMAIN}/oauth2/logout
+          registration: https://auth.${LITLINE_DOMAIN}/oauth2/registration
+          post_logout_redirect: https://auth.${LITLINE_DOMAIN}/login
           # "url" must be the Kratos ADMIN API: Hydra uses it to also end the Kratos session on logout.
           identity_provider:
             url: http://kratos-admin.identity.svc.cluster.local

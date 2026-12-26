@@ -8,7 +8,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: vitral.${BASE_DOMAIN}
+    - host: vitral.${LITLINE_DOMAIN}
       http:
         paths:
           - path: /
