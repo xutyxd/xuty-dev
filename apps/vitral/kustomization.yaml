@@ -13,4 +13,4 @@ resources:
 images:
   - name: vitral
     newName: registry.${BASE_DOMAIN}/vitral
-    newTag: 1.0.0 # {"$imagepolicy": "flux-system:vitral:tag"}
+    newTag: 1.1.0 # {"$imagepolicy": "flux-system:vitral:tag"}
