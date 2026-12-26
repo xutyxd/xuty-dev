@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: vitral
+  namespace: vitral
+spec:
+  selector:
+    app.kubernetes.io/name: vitral
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: internal # the Ingress never points here
+      port: 4301
+      targetPort: internal

@@ -35,6 +35,12 @@ spec:
               containerPort: 8080
             - name: metrics
               containerPort: 9090
+          env:
+            - name: ACCESS_TOKEN # everything but /health-check asks for it
+              valueFrom:
+                secretKeyRef:
+                  name: block-io-access
+                  key: ACCESS_TOKEN
           # After a power cut it reads again what was not in the index, and it does not answer until it ends.
           # Up to 10 minutes.
           startupProbe:

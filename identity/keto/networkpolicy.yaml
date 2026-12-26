@@ -34,6 +34,13 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: registry-permissions
+        # Vitral: who can enter, and who administrates it. It never writes
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vitral
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vitral
       ports:
         - protocol: TCP
           port: 4466

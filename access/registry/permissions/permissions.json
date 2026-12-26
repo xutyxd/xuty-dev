@@ -16,7 +16,8 @@
       "viewers": ["pull-block-io"]
     },
     "vitral": {
-      "owners": ["ci-vitral"]
+      "owners": ["ci-vitral"],
+      "viewers": ["pull-vitral"]
     }
   }
 }

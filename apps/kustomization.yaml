@@ -4,5 +4,8 @@ kind: Kustomization
 # One folder per application. A folder that is not listed here is not deployed.
 resources:
   - xuty-dev
+  - vitral
   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
   - ../secrets/xuty-dev/registry-pull.yaml # Hydra client pull-xuty-dev (dockerconfigjson)
+  - ../secrets/vitral/registry-pull.yaml   # Hydra client pull-vitral (dockerconfigjson)
+  - ../secrets/vitral/vitral.yaml          # database, Hydra client, Block IO and transfer service

@@ -25,4 +25,5 @@ resources:
   - ../secrets/forgejo-runner/runner-token.yaml
   - ../secrets/flux-system/flux-bot.yaml                # same credentials as forgejo/flux-bot
   - ../secrets/flux-system/registry-pull.yaml           # Hydra client pull-flux (dockerconfigjson)
+  - ../secrets/block-io/block-io-access.yaml            # the same token is in secrets/vitral/vitral.yaml
   - ../secrets/block-io/registry-pull.yaml              # Hydra client pull-block-io (dockerconfigjson)

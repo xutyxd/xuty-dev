@@ -101,6 +101,20 @@ spec:
   tokenEndpointAuthMethod: client_secret_basic
   secretName: hydra-client-pull-block-io
 ---
+# imagePullSecret of the namespace vitral
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: pull-vitral
+  namespace: identity
+spec:
+  clientName: pull-vitral
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-pull-vitral
+---
 # Flux: scans the tags of every image
 apiVersion: hydra.ory.sh/v1alpha1
 kind: OAuth2Client

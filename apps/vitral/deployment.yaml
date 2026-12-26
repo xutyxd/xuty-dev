@@ -1,0 +1,109 @@
+# The web and its API. Never the files: they go directly between each device and the transfer service
+# (transfer.yaml). Source: https://git.xuty.dev/xuty-lab/vitral
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vitral
+  namespace: vitral
+spec:
+  replicas: 1 # the transfer service is connected to one
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vitral
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vitral # allowed by the NetworkPolicies of postgres, keto and block-io
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: registry-pull # Hydra client pull-vitral (secrets/vitral)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # "node" in the image; the kubelet cannot check a user name
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vitral
+          image: vitral # name and tag in kustomization.yaml, updated by Flux
+          ports:
+            - name: http
+              containerPort: 4300
+            - name: internal # only for the transfer service (networkpolicy.yaml)
+              containerPort: 4301
+          env:
+            - name: PUBLIC_URL
+              value: https://vitral.${BASE_DOMAIN}
+            # Angular answers 400 to any other Host
+            - name: NG_ALLOWED_HOSTS
+              value: localhost,vitral.${BASE_DOMAIN}
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vitral
+                  key: DATABASE_PASSWORD
+            - name: DATABASE_URL
+              value: postgres://vitral:$(DATABASE_PASSWORD)@postgres.database.svc.cluster.local:5432/vitral
+            # The public address: it has to be the one Hydra signs
+            - name: OAUTH_ISSUER_URL
+              value: https://oauth.${BASE_DOMAIN}/
+            - name: OAUTH_CLIENT_ID
+              value: vitral
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vitral
+                  key: OAUTH_CLIENT_SECRET
+            - name: KETO_READ_URL
+              value: http://keto-read.identity.svc.cluster.local
+            - name: AUTH_URL # Bia, in the browser: the account, and who gives the permissions
+              value: https://auth.${BASE_DOMAIN}
+            - name: BLOCK_IO_URL # to delete and to clean
+              value: http://block-io.block-io.svc.cluster.local:8080
+            - name: BLOCK_IO_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vitral
+                  key: BLOCK_IO_TOKEN
+            - name: TRANSFER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vitral
+                  key: TRANSFER_SECRET
+            # First values: after the first start they are changed in Vitral (Administration, Space)
+            - name: DEFAULT_QUOTA
+              value: 20GB
+            - name: STORAGE_LIMIT
+              value: 80GB
+          startupProbe: # the first start creates the tables
+            httpGet:
+              path: /health-check
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /health-check
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health-check
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi

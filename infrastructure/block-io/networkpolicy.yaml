@@ -1,5 +1,6 @@
-# Block IO does not authenticate: whoever reaches port 8080 can read and delete everything. For now no pod can,
-# only the node itself (README, "Block IO"). The S3 API will be the one to add here.
+# Block IO has no users: whoever reaches port 8080 with its token can read and delete everything. Of the pods, only
+# the API of Vitral can, to delete and to clean. The transfer service of Vitral reaches it from the node (README,
+# "Block IO"). The S3 API will be the next one to add here.
 # It never starts a connection, so nothing goes out.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -10,6 +11,16 @@ spec:
   podSelector: {}
   policyTypes: ["Ingress", "Egress"]
   ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: vitral
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vitral
+      ports:
+        - protocol: TCP
+          port: 8080
     # The metrics have their own port, without access to the files
     - from:
         - namespaceSelector:

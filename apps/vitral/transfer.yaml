@@ -1,0 +1,81 @@
+# Transfer service: moves the files between Block IO and each device, through direct connections (WebRTC).
+#
+# It is in the network of the node because from the one of the pods nobody can be reached directly. No port is
+# open: it listens to nobody, it calls the API. The UDP ports of each connection only exist while it lasts, and
+# are encrypted. NetworkPolicies do not apply to it, so it has no database and no users: it only does what the
+# API signs.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vitral-transfer
+  namespace: vitral
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vitral-transfer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vitral-transfer
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet # without it, the names of the Services do not exist here
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: registry-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: transfer
+          image: vitral # the same one: both always have the same version
+          command: ["node", "dist/transfer/main.mjs"]
+          env:
+            - name: API_URL
+              value: http://vitral.vitral.svc.cluster.local:4301
+            - name: BLOCK_IO_URL
+              value: http://block-io.block-io.svc.cluster.local:8080
+            - name: BLOCK_IO_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vitral
+                  key: BLOCK_IO_TOKEN
+            - name: TRANSFER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vitral
+                  key: TRANSFER_SECRET
+            - name: ALIVE_FILE
+              value: /tmp/alive
+          # The file is written every 10 seconds while it is connected with the API. Not a liveness probe: when the
+          # API is down it connects again by itself, and a restart would cut the transfers
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "test $(( $(date +%s) - $(stat -c %Y /tmp/alive) )) -lt 40"]
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi

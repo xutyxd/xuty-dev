@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: vitral
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - transfer.yaml
+  - service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+# Built by the pipeline of xuty-lab/vitral. Flux changes the tag when there is a new version
+# (infrastructure/image-automation).
+images:
+  - name: vitral
+    newName: registry.${BASE_DOMAIN}/vitral
+    newTag: 1.0.0 # {"$imagepolicy": "flux-system:vitral:tag"}

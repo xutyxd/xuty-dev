@@ -344,9 +344,18 @@ done <<'EOF'
 pull-xuty-dev xuty-dev
 pull-identity identity
 pull-block-io block-io
+pull-vitral vitral
 pull-flux flux-system
 EOF
 shred -u /tmp/config.json; unset SECRET
+
+# Vitral: its Hydra client and the token of Block IO, each one in two Secrets
+SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"
+./sops-secret.sh -n hydra-client-vitral -N identity -l CLIENT_ID=vitral -l CLIENT_SECRET="$SECRET"
+./sops-secret.sh -n block-io-access -N block-io -l ACCESS_TOKEN="$TOKEN"
+./sops-secret.sh -n vitral -N vitral -l OAUTH_CLIENT_SECRET="$SECRET" -l BLOCK_IO_TOKEN="$TOKEN" \
+  -l DATABASE_PASSWORD="$(openssl rand -hex 32)" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
+unset SECRET TOKEN
 ```
 
 Secrets that come from an external service are better written to a temporary env file, so they do
@@ -787,8 +796,9 @@ apply to `hostPath` volumes. The `spec` of a PVC is immutable: changing it means
 (`infrastructure/block-io`). **On trial**: the nightly backup does not include it, so it cannot hold the only copy
 of anything.
 
-It has no users, so it has no address either: no pod can reach it, only the node. From another computer, through
-an SSH tunnel (it is `http://localhost:8080` while the command runs):
+It has no users, so it has no address either: only the node and the API of Vitral can reach it, with its token
+(`secrets/block-io/block-io-access.yaml`, header `Authorization: Bearer ...`). From another computer, through an SSH
+tunnel (it is `http://localhost:8080` while the command runs):
 
 ```bash
 ssh -N -L 8080:10.43.0.80:8080 <user>@<node>
@@ -840,6 +850,25 @@ fine keep the old volume, which is still intact. Then: `sudo lvremove ubuntu-vg/
 
 If the disk is not mounted the folder `data` is missing and Block IO does not start. That is on purpose: on an
 empty folder it would start as if it had never stored anything.
+
+## Vitral
+
+[Vitral](https://git.xuty.dev/xuty-lab/vitral) (`apps/vitral`, `https://vitral.xuty.dev`) keeps files in Block IO.
+**On trial**, like it, and without backups.
+
+The files do not go through the tunnel: each browser connects directly with `vitral-transfer`, which is in the network
+of the node (`hostNetwork`). No port has to be open in the router.
+
+Its database is created by hand, once, when its Secret is already in the cluster:
+
+```bash
+PASSWORD="$(kubectl -n vitral get secret vitral -o jsonpath='{.data.DATABASE_PASSWORD}' | base64 -d)"
+printf "CREATE ROLE vitral LOGIN PASSWORD '%s';\nCREATE DATABASE vitral OWNER vitral;\n" "$PASSWORD" |
+  kubectl -n database exec -i postgres-0 -- psql -U postgres -v ON_ERROR_STOP=1
+unset PASSWORD
+```
+
+Until then its pod restarts over and over. The first administrator: `docs/despliegue.md` of its repository.
 
 ## Adding an app
 
