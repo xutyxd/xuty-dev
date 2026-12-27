@@ -79,4 +79,4 @@ spec:
             name: buildkitd # kustomize appends the content hash and rewrites this name
         - name: cache # lost when the pod is recreated: the next build is just slower
           emptyDir:
-            sizeLimit: 20Gi
+            sizeLimit: 30Gi # the installers of Vitral alone take 19 while they are built

@@ -55,7 +55,7 @@ spec:
   clientName: ci-vitral
   grantTypes: [client_credentials]
   responseTypes: [token]
-  scope: registry
+  scope: registry vitral.publish # the second one: it publishes the installers of the app in Vitral
   tokenEndpointAuthMethod: client_secret_basic
   secretName: hydra-client-ci-vitral
 ---

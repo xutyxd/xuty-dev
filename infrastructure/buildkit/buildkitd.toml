@@ -3,7 +3,8 @@
 
 [worker.oci]
   enabled = true
-  # Below the 20Gi of the emptyDir (deployment.yaml): over that limit the kubelet evicts the pod
+  # Below the 30Gi of the emptyDir (deployment.yaml): over that limit the kubelet evicts the pod. The space is only
+  # freed between builds, so one of them can go over this
   gc = true
   maxUsedSpace = "15GB"
 

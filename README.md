@@ -346,6 +346,11 @@ for REPO in xuty.dev bia block-io vitral litline; do
   ./sops-secret.sh -n "actions-$REPO" -N forgejo -l REGISTRY_USERNAME="ci-$REPO" -l REGISTRY_PASSWORD="$SECRET"
 done
 
+# The pipeline of Vitral also signs its app for Android. The key is not made here: phones only accept the one they know
+SOPS_AGE_KEY_FILE="$PWD/age.key" ./sops-secret.sh -n actions-vitral -N forgejo --edit \
+  -l ANDROID_KEYSTORE="$(base64 -w0 ~/.config/vitral/android.jks)" \
+  -l ANDROID_KEYSTORE_PASSWORD="$(cat ~/.config/vitral/android.pass)"
+
 # Whoever pulls: <client> <namespace of its registry-pull Secret>
 umask 077
 while read -r CLIENT NAMESPACE; do

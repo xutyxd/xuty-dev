@@ -5,7 +5,7 @@ log:
 
 runner:
   capacity: 2 # jobs at the same time
-  timeout: 1h
+  timeout: 2h # the installers of Vitral, with an empty cache of BuildKit
   shutdown_timeout: 5m # within terminationGracePeriodSeconds of the Deployment
   # runs-on: docker. Every job runs in a container of this image unless it sets its own "container"
   labels:
