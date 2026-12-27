@@ -375,6 +375,12 @@ SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"
 ./sops-secret.sh -n vitral -N vitral -l OAUTH_CLIENT_SECRET="$SECRET" -l BLOCK_IO_TOKEN="$TOKEN" \
   -l DATABASE_PASSWORD="$(openssl rand -hex 32)" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
 unset SECRET TOKEN
+
+# Service account of Surco in Vitral: the same secret in two Secrets, one for Hydra and one for Surco
+SECRET="$(openssl rand -hex 32)"
+./sops-secret.sh -n hydra-client-surco-vitral -N identity -l CLIENT_ID=surco-vitral -l CLIENT_SECRET="$SECRET"
+./sops-secret.sh -n surco -N surco -l VITRAL_CLIENT_SECRET="$SECRET"
+unset SECRET
 ```
 
 Secrets that come from an external service are better written to a temporary env file, so they do
@@ -917,6 +923,12 @@ unset PASSWORD
 ```
 
 Until then its pod restarts over and over. The first administrator: `docs/despliegue.md` of its repository.
+
+Other applications can keep their files there, each one with a service account. To add one:
+
+1. Its client in `access/clients/`, like `surco.yaml`, with its Secret (step 5) listed in `access/kustomization.yaml`.
+2. Its profile in `access/vitral/applications.json`. A CronJob writes it to Keto every 10 minutes, and takes it away from
+   any service account that is not there.
 
 ## Adding an app
 

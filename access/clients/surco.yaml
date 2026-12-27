@@ -1,0 +1,16 @@
+# Service account of Surco in Vitral: Surco keeps its music there, and asks for it by itself, without any person.
+# Vitral only takes tokens made for it (audience), and checks them with the public keys of Hydra (jwt).
+# What it can do: access/vitral/applications.json.
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: surco-vitral
+  namespace: identity
+spec:
+  clientName: Surco
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  audience: [vitral]
+  accessTokenStrategy: jwt
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-surco-vitral

@@ -23,7 +23,8 @@ spec:
         - protocol: TCP
           port: 4466
     # Bia (is this user an administrator? + the Keto section of the panel) and the CronJobs that load
-    # relations declared in Git: administrators of Bia, permissions of the registry
+    # relations declared in Git: administrators of Bia, permissions of the registry,
+    # applications of Vitral
     - from:
         - podSelector:
             matchLabels:
@@ -34,6 +35,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: registry-permissions
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vitral-applications
         # Vitral: who can enter, and who administrates it. It never writes
         - namespaceSelector:
             matchLabels:

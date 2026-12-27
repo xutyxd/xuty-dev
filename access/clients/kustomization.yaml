@@ -7,4 +7,5 @@ resources:
   - forgejo.yaml
   - grafana.yaml
   - registry.yaml
+  - surco.yaml
   - vitral.yaml

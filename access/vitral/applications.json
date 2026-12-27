@@ -1,0 +1,6 @@
+{
+  "application": "vitral",
+  "profiles": {
+    "surco-vitral": "no-links"
+  }
+}
