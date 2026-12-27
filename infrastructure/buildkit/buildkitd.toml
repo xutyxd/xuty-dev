@@ -3,10 +3,26 @@
 
 [worker.oci]
   enabled = true
-  # Below the 30Gi of the emptyDir (deployment.yaml): over that limit the kubelet evicts the pod. The space is only
-  # freed between builds, so one of them can go over this
   gc = true
-  maxUsedSpace = "15GB"
+
+  # The policies by default forget what a RUN keeps in a cache mount (e.g. compiled dependencies) after 48 hours. With
+  # these, only the space counts: over it, the least used goes first.
+  # First, the copies of what the pipelines send
+  [[worker.oci.gcpolicy]]
+    filters = ["type==source.local", "type==source.git.checkout"]
+    keepDuration = "48h"
+    maxUsedSpace = "512MB"
+
+  # Below the 60Gi of the emptyDir (deployment.yaml): over that limit the kubelet evicts the pod. The space is only
+  # freed between builds, so one of them can go over this. The installers of Vitral alone take 19 GB: with less than
+  # what everything takes, each pipeline throws away the cache of the next one
+  [[worker.oci.gcpolicy]]
+    maxUsedSpace = "40GB"
+
+  # If it was not enough, also what BuildKit keeps for itself
+  [[worker.oci.gcpolicy]]
+    all = true
+    maxUsedSpace = "40GB"
 
 [worker.containerd]
   enabled = false
