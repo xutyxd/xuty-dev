@@ -74,6 +74,8 @@ spec:
                 secretKeyRef:
                   name: vitral
                   key: TRANSFER_SECRET
+            - name: INSTALLERS_REPOSITORY # in GitHub: the app is downloaded from its releases, not through the tunnel
+              value: litline/vitral
             # First values: after the first start they are changed in Vitral (Administration, Space)
             - name: DEFAULT_QUOTA
               value: 20GB

@@ -570,6 +570,9 @@ read -rsp 'GitHub token of litline: ' PAT; echo
 unset PAT
 ```
 
+The pipeline of Vitral gets that same token as `GH_TOKEN`: the installers of its app are in the releases of GitHub,
+because the tunnel of Cloudflare is not to give out files.
+
 When it expires, store the new one with the same command plus `--edit`, only with `-l token=`. The
 next failed sync makes the CronJob recreate the mirror with the new token.
 

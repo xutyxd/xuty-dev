@@ -117,9 +117,17 @@ spec:
             - name: actions-block-io
               secret:
                 secretName: actions-block-io
+            # Its pipeline also publishes the installers of the app in GitHub, with the token of the mirror
             - name: actions-vitral
-              secret:
-                secretName: actions-vitral
+              projected:
+                sources:
+                  - secret:
+                      name: actions-vitral
+                  - secret:
+                      name: github-mirror-litline
+                      items:
+                        - key: token
+                          path: GH_TOKEN
             - name: actions-litline
               secret:
                 secretName: actions-litline
