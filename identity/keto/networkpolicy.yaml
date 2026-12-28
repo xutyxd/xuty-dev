@@ -24,7 +24,7 @@ spec:
           port: 4466
     # Bia (is this user an administrator? + the Keto section of the panel) and the CronJobs that load
     # relations declared in Git: administrators of Bia, permissions of the registry,
-    # applications of Vitral, first administrators of Surco
+    # applications of Vitral, profiles and administrators of Surco and Vitral
     - from:
         - podSelector:
             matchLabels:
@@ -40,7 +40,7 @@ spec:
               app.kubernetes.io/name: vitral-applications
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: surco-administrators
+              app.kubernetes.io/name: app-administrators
         # Vitral and Surco: who can enter, and who administrates them. They never write
         - namespaceSelector:
             matchLabels:

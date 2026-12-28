@@ -1,0 +1,21 @@
+{
+  "surco": {
+    "profiles": {
+      "listener": {},
+      "curator": { "manage": ["catalog"] },
+      "admin": { "configure": true }
+    },
+    "administrators": ["xuty"]
+  },
+  "vitral": {
+    "profiles": {
+      "user": { "manage": ["uploads", "sharing"] },
+      "no-links": { "manage": ["uploads"] },
+      "read-only": {},
+      "moderation": { "manage": ["links", "claims"] },
+      "support": { "manage": ["people"], "view": ["storage"] },
+      "admin": { "configure": true }
+    },
+    "administrators": ["xuty"]
+  }
+}

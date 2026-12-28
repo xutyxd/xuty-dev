@@ -1,11 +1,11 @@
-"""Give the first administrators of Surco their profile in Keto, from administrators.json. Idempotent.
+"""Prepare who administrates Surco and Vitral in Keto, from administrators.json. Idempotent.
 
-    Application:surco     app.use, app.configure -> Role:surco/<profile>
-    Resource:surco/<area> editors_role           -> Role:surco/<profile>
-    Role:surco/<profile>  members_user           -> id of the identity
+    Application:<app>     app.use, app.configure       -> Role:<app>/<profile>
+    Resource:<app>/<area> editors_role or viewers_role -> Role:<app>/<profile>
+    Role:<app>/admin      members_user                 -> id of the identity
 
-It only adds. The rest of the people, and what each profile gives, are managed in Surco: the profiles are written only
-while there is none, and nobody loses one here. The profile of an administrator of the list does come back.
+It only adds. The rest of the people, and what each profile gives, are managed in each application: its profiles are
+written only while it has none, and nobody loses one here. The profile of an administrator of the list does come back.
 
 Administrators are declared by Kratos username. One without an account yet is picked up by a later run. Keto stores ids,
 so the lookup must return one single, active identity whose username is exactly the declared one. Standard library only.
@@ -26,7 +26,8 @@ KETO_WRITE = os.environ["KETO_WRITE_URL"].rstrip("/")
 with open(os.environ.get("SETTINGS", "/config/administrators.json")) as f:
     SETTINGS = json.load(f)
 
-APPLICATION = SETTINGS["application"]
+ADMIN = "admin"
+LEVELS = {"manage": "editors_role", "view": "viewers_role"}
 
 
 def call(method, url, body=None):
@@ -63,32 +64,28 @@ def exists(item):
     return bool(call("GET", f"{KETO_READ}/relation-tuples?{urllib.parse.urlencode(query)}")["relation_tuples"])
 
 
-def has_profiles():
+def has_profiles(application):
     token = ""
     while True:
-        query = {"namespace": "Application", "object": APPLICATION, "page_size": 250, "page_token": token}
+        query = {"namespace": "Application", "object": application, "page_size": 250, "page_token": token}
         page = call("GET", f"{KETO_READ}/relation-tuples?{urllib.parse.urlencode(query)}")
         for item in page["relation_tuples"]:
             subject = item.get("subject_set") or {}
-            if subject.get("namespace") == "Role" and subject["object"].startswith(APPLICATION + "/"):
+            if subject.get("namespace") == "Role" and subject["object"].startswith(application + "/"):
                 return True
         token = page.get("next_page_token")
         if not token:
             return False
 
 
-def gives(profile):
-    settings = SETTINGS["profiles"][profile]
-    role = {"namespace": "Role", "object": f"{APPLICATION}/{profile}", "relation": ""}
+def gives(application, profile):
+    settings = SETTINGS[application]["profiles"][profile]
+    role = {"namespace": "Role", "object": f"{application}/{profile}", "relation": ""}
     for permission in ["use"] + (["configure"] if settings.get("configure") else []):
-        yield {"namespace": "Application", "object": APPLICATION, "relation": f"app.{permission}", "subject_set": role}
-    for area in settings.get("manage", []):
-        yield {
-            "namespace": "Resource",
-            "object": f"{APPLICATION}/{area}",
-            "relation": "editors_role",
-            "subject_set": role,
-        }
+        yield {"namespace": "Application", "object": application, "relation": f"app.{permission}", "subject_set": role}
+    for level, relation in LEVELS.items():
+        for area in settings.get(level, []):
+            yield {"namespace": "Resource", "object": f"{application}/{area}", "relation": relation, "subject_set": role}
 
 
 def identity_id(username):
@@ -103,17 +100,14 @@ def identity_id(username):
     return found[0]["id"]
 
 
-def main():
-    wait_until_ready()
-    profile = SETTINGS["administrators"]["profile"]
-    wanted = [item for name in SETTINGS["profiles"] for item in gives(name)] if not has_profiles() else []
-
-    # Whoever is in the list can always enter and administrate, even if the profile was changed in Surco
-    wanted += [item for item in gives(profile) if item not in wanted]
-    for username in SETTINGS["administrators"]["usernames"]:
+def converge(application, profiles, administrators):
+    first = not has_profiles(application)
+    # Whoever is in the list can always enter and administrate, even if the profile was changed in the application
+    wanted = [item for name in (profiles if first else [ADMIN]) for item in gives(application, name)]
+    for username in administrators:
         found = identity_id(username)
         if found:
-            role = f"{APPLICATION}/{profile}"
+            role = f"{application}/{ADMIN}"
             wanted.append({"namespace": "Role", "object": role, "relation": "members_user", "subject_id": found})
 
     # Keto does not prevent duplicates. In a single transaction, so nothing is left in the middle
@@ -124,7 +118,13 @@ def main():
     for item in missing:
         subject = item.get("subject_id") or item["subject_set"]["object"]
         print(f"insert: {item['namespace']}:{item['object']} {item['relation']} {subject}")
-    print(f"{APPLICATION} administrators: {len(missing)} added")
+    print(f"{application}: {len(missing)} added")
+
+
+def main():
+    wait_until_ready()
+    for application, settings in SETTINGS.items():
+        converge(application, **settings)
 
 
 if __name__ == "__main__":

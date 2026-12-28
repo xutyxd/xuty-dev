@@ -7,7 +7,7 @@ resources:
 # Script and settings in Git. The generated name carries a hash of the content, so any change here makes the CronJob
 # point to a new ConfigMap.
 configMapGenerator:
-  - name: surco-administrators
+  - name: app-administrators
     files:
       - administrators.py
       - administrators.json

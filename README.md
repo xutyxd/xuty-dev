@@ -926,7 +926,8 @@ of the node (`hostNetwork`). No port has to be open in the router.
 Its role and its database are created by the Job `postgres-vitral` (`database/vitral.yaml`). Until it ends, its pod
 restarts. Its password is in two Secrets, one for each namespace: change both, and delete the Job so Flux runs it again.
 
-The first administrator: `docs/despliegue.md` of its repository.
+Its profiles and its first administrators, by username, are declared in `access/administrators/administrators.json`. A
+CronJob writes them to Keto every 10 minutes. It never takes one away: the rest of the people are managed in Vitral.
 
 Other applications can keep their files there, each one with a service account. To add one:
 
@@ -947,8 +948,8 @@ Its role and its database are created by the Job `postgres-surco` (`database/sur
 Surco restarts. Its password is in two Secrets, one for each namespace: change both, and delete the Job so Flux runs it
 again.
 
-The first administrators are declared in `access/surco/administrators.json`, by username. A CronJob gives them their
-profile in Keto every 10 minutes. It never takes one away: the rest of the people are managed in Surco.
+Its profiles and its first administrators, by username, are declared in `access/administrators/administrators.json`. A
+CronJob writes them to Keto every 10 minutes. It never takes one away: the rest of the people are managed in Surco.
 
 ## Adding an app
 
