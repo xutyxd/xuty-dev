@@ -1,6 +1,6 @@
 # The official Postgres image runs /docker-entrypoint-initdb.d ONLY on the first start, with an empty
-# data directory. A role/database added here later is NOT created on an existing cluster: create it by
-# hand (CREATE ROLE / CREATE DATABASE) or start from an empty /srv/database/postgres.
+# data directory. A role/database added here later is NOT created on an existing cluster: give it a Job, like
+# surco.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:

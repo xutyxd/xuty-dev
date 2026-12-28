@@ -377,13 +377,15 @@ SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"
   -l DATABASE_PASSWORD="$(openssl rand -hex 32)" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
 unset SECRET TOKEN
 
-# Surco: the Hydra client that people enter with, and its service account in Vitral, each one in two Secrets
-SECRET="$(openssl rand -hex 32)"; ACCOUNT="$(openssl rand -hex 32)"
+# Surco: the Hydra client that people enter with, its service account in Vitral and its password in Postgres, each one
+# in two Secrets
+SECRET="$(openssl rand -hex 32)"; ACCOUNT="$(openssl rand -hex 32)"; DATABASE="$(openssl rand -hex 32)"
 ./sops-secret.sh -n hydra-client-surco -N identity -l CLIENT_ID=surco -l CLIENT_SECRET="$SECRET"
 ./sops-secret.sh -n hydra-client-surco-vitral -N identity -l CLIENT_ID=surco-vitral -l CLIENT_SECRET="$ACCOUNT"
 ./sops-secret.sh -n surco -N surco -l OAUTH_CLIENT_SECRET="$SECRET" -l VITRAL_CLIENT_SECRET="$ACCOUNT" \
-  -l DATABASE_PASSWORD="$(openssl rand -hex 32)"
-unset SECRET ACCOUNT
+  -l DATABASE_PASSWORD="$DATABASE"
+./sops-secret.sh -n postgres-surco -N database -l SURCO_PASSWORD="$DATABASE"
+unset SECRET ACCOUNT DATABASE
 ```
 
 Secrets that come from an external service are better written to a temporary env file, so they do
@@ -507,7 +509,7 @@ kubectl -n forgejo logs job/$(kubectl -n forgejo get jobs -o name | tail -1 | cu
 - The database passwords live only in `ory-credentials`. Git only contains templates with `${...}`.
 
 > The Postgres image runs `database/configmap-initdb.yaml` only on its first start, with an empty data
-> directory. A role or database added later must be created by hand, or the data folder emptied.
+> directory. A role or database added later needs a Job, like `database/surco.yaml`.
 
 ## Git (Forgejo)
 
@@ -942,16 +944,11 @@ trial**, and without backups.
 
 The music does not go through the tunnel either: it goes between each browser and `vitral-transfer`.
 
-Its database is created by hand, like the one of Vitral:
+Its role and its database are created by the Job `postgres-surco` (`database/surco.yaml`). Until it ends, the pod of
+Surco restarts. Its password is in two Secrets, one for each namespace: change both, and delete the Job so Flux runs it
+again.
 
-```bash
-PASSWORD="$(kubectl -n surco get secret surco -o jsonpath='{.data.DATABASE_PASSWORD}' | base64 -d)"
-printf "CREATE ROLE surco LOGIN PASSWORD '%s';\nCREATE DATABASE surco OWNER surco;\n" "$PASSWORD" |
-  kubectl -n database exec -i postgres-0 -- psql -U postgres -v ON_ERROR_STOP=1
-unset PASSWORD
-```
-
-Until then its pod restarts over and over. The first administrator: `docs/despliegue.md` of its repository.
+The first administrator: `docs/despliegue.md` of its repository.
 
 ## Adding an app
 

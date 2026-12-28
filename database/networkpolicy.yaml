@@ -26,6 +26,10 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: surco
+        # The Jobs that create roles and databases (surco.yaml)
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres-roles
         # Nightly dumps, and restores (backup/)
         - namespaceSelector:
             matchLabels:

@@ -1,0 +1,78 @@
+# Role and database of Surco. init.sql only runs with an empty data directory (configmap-initdb.yaml), so what comes
+# later has its own Job. It can run any number of times: it creates what is missing and sets the password again.
+# To run it again after changing the password: kubectl -n database delete job postgres-surco, and Flux creates it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-surco
+  namespace: database
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled # the pod of a Job is immutable: a change here replaces the Job
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres-roles # allowed by networkpolicy.yaml
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: role
+          image: postgres:17.12-alpine
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              i=0
+              until pg_isready -q -t 3; do
+                i=$((i + 1)); [ "$i" -lt 30 ] || { echo "Postgres does not answer"; exit 1; }
+                sleep 2
+              done
+              psql -v ON_ERROR_STOP=1 -q <<'SQL'
+              \getenv password SURCO_PASSWORD
+              SELECT 'CREATE ROLE surco LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'surco') \gexec
+              ALTER ROLE surco PASSWORD :'password';
+              SELECT 'CREATE DATABASE surco OWNER surco' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'surco') \gexec
+              SQL
+              echo "Role and database surco: ready"
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGUSER
+              value: postgres
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: SURCO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-surco
+                  key: SURCO_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: tmp # the shell writes the here-document there
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
