@@ -70,6 +70,8 @@ spec:
                 secretKeyRef:
                   name: surco
                   key: VITRAL_CLIENT_SECRET
+            - name: INSTALLERS_REPOSITORY # in GitHub: the app is downloaded from its releases, not through the tunnel
+              value: litline/surco
           startupProbe: # the first start creates the tables
             httpGet:
               path: /health-check

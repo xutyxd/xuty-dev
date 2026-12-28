@@ -134,6 +134,14 @@ spec:
             - name: actions-litline
               secret:
                 secretName: actions-litline
+            # The same as the one of Vitral
             - name: actions-surco
-              secret:
-                secretName: actions-surco
+              projected:
+                sources:
+                  - secret:
+                      name: actions-surco
+                  - secret:
+                      name: github-mirror-litline
+                      items:
+                        - key: token
+                          path: GH_TOKEN

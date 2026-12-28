@@ -346,10 +346,13 @@ for REPO in xuty.dev bia block-io vitral litline surco; do
   ./sops-secret.sh -n "actions-$REPO" -N forgejo -l REGISTRY_USERNAME="ci-$REPO" -l REGISTRY_PASSWORD="$SECRET"
 done
 
-# The pipeline of Vitral also signs its app for Android. The key is not made here: phones only accept the one they know
-SOPS_AGE_KEY_FILE="$PWD/age.key" ./sops-secret.sh -n actions-vitral -N forgejo --edit \
-  -l ANDROID_KEYSTORE="$(base64 -w0 ~/.config/vitral/android.jks)" \
-  -l ANDROID_KEYSTORE_PASSWORD="$(cat ~/.config/vitral/android.pass)"
+# The pipelines of Vitral and Surco also sign their app for Android. The keys are not made here: phones only accept the
+# one they know
+for REPO in vitral surco; do
+  SOPS_AGE_KEY_FILE="$PWD/age.key" ./sops-secret.sh -n "actions-$REPO" -N forgejo --edit \
+    -l ANDROID_KEYSTORE="$(base64 -w0 ~/.config/$REPO/android.jks)" \
+    -l ANDROID_KEYSTORE_PASSWORD="$(cat ~/.config/$REPO/android.pass)"
+done
 
 # Whoever pulls: <client> <namespace of its registry-pull Secret>
 umask 077
@@ -583,8 +586,8 @@ read -rsp 'GitHub token of litline: ' PAT; echo
 unset PAT
 ```
 
-The pipeline of Vitral gets that same token as `GH_TOKEN`: the installers of its app are in the releases of GitHub,
-because the tunnel of Cloudflare is not to give out files.
+The pipelines of Vitral and Surco get that same token as `GH_TOKEN`: the installers of their apps are in the releases of
+GitHub, because the tunnel of Cloudflare is not to give out files.
 
 When it expires, store the new one with the same command plus `--edit`, only with `-l token=`. The
 next failed sync makes the CronJob recreate the mirror with the new token.
