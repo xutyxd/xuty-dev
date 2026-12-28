@@ -1,0 +1,77 @@
+# Role and database of Vitral, like the ones of Surco (surco.yaml). In a cluster that already has them it changes nothing:
+# the password is the same one.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-vitral
+  namespace: database
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled # the pod of a Job is immutable: a change here replaces the Job
+spec:
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres-roles # allowed by networkpolicy.yaml
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: role
+          image: postgres:17.12-alpine
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              i=0
+              until pg_isready -q -t 3; do
+                i=$((i + 1)); [ "$i" -lt 30 ] || { echo "Postgres does not answer"; exit 1; }
+                sleep 2
+              done
+              psql -v ON_ERROR_STOP=1 -q <<'SQL'
+              \getenv password VITRAL_PASSWORD
+              SELECT 'CREATE ROLE vitral LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'vitral') \gexec
+              ALTER ROLE vitral PASSWORD :'password';
+              SELECT 'CREATE DATABASE vitral OWNER vitral' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'vitral') \gexec
+              SQL
+              echo "Role and database vitral: ready"
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGUSER
+              value: postgres
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_PASSWORD
+            - name: VITRAL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-vitral
+                  key: VITRAL_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: tmp # the shell writes the here-document there
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

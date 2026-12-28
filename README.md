@@ -369,13 +369,14 @@ pull-flux flux-system
 EOF
 shred -u /tmp/config.json; unset SECRET
 
-# Vitral: its Hydra client and the token of Block IO, each one in two Secrets
-SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"
+# Vitral: its Hydra client, the token of Block IO and its password in Postgres, each one in two Secrets
+SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"; DATABASE="$(openssl rand -hex 32)"
 ./sops-secret.sh -n hydra-client-vitral -N identity -l CLIENT_ID=vitral -l CLIENT_SECRET="$SECRET"
 ./sops-secret.sh -n block-io-access -N block-io -l ACCESS_TOKEN="$TOKEN"
 ./sops-secret.sh -n vitral -N vitral -l OAUTH_CLIENT_SECRET="$SECRET" -l BLOCK_IO_TOKEN="$TOKEN" \
-  -l DATABASE_PASSWORD="$(openssl rand -hex 32)" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
-unset SECRET TOKEN
+  -l DATABASE_PASSWORD="$DATABASE" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
+./sops-secret.sh -n postgres-vitral -N database -l VITRAL_PASSWORD="$DATABASE"
+unset SECRET TOKEN DATABASE
 
 # Surco: the Hydra client that people enter with, its service account in Vitral and its password in Postgres, each one
 # in two Secrets
@@ -509,7 +510,8 @@ kubectl -n forgejo logs job/$(kubectl -n forgejo get jobs -o name | tail -1 | cu
 - The database passwords live only in `ory-credentials`. Git only contains templates with `${...}`.
 
 > The Postgres image runs `database/configmap-initdb.yaml` only on its first start, with an empty data
-> directory. A role or database added later needs a Job, like `database/surco.yaml`.
+> directory. A role or database added later needs a Job, like `database/vitral.yaml`
+> and `database/surco.yaml`.
 
 ## Git (Forgejo)
 
@@ -918,16 +920,10 @@ empty folder it would start as if it had never stored anything.
 The files do not go through the tunnel: each browser connects directly with `vitral-transfer`, which is in the network
 of the node (`hostNetwork`). No port has to be open in the router.
 
-Its database is created by hand, once, when its Secret is already in the cluster:
+Its role and its database are created by the Job `postgres-vitral` (`database/vitral.yaml`). Until it ends, its pod
+restarts. Its password is in two Secrets, one for each namespace: change both, and delete the Job so Flux runs it again.
 
-```bash
-PASSWORD="$(kubectl -n vitral get secret vitral -o jsonpath='{.data.DATABASE_PASSWORD}' | base64 -d)"
-printf "CREATE ROLE vitral LOGIN PASSWORD '%s';\nCREATE DATABASE vitral OWNER vitral;\n" "$PASSWORD" |
-  kubectl -n database exec -i postgres-0 -- psql -U postgres -v ON_ERROR_STOP=1
-unset PASSWORD
-```
-
-Until then its pod restarts over and over. The first administrator: `docs/despliegue.md` of its repository.
+The first administrator: `docs/despliegue.md` of its repository.
 
 Other applications can keep their files there, each one with a service account. To add one:
 

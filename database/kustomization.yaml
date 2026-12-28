@@ -11,7 +11,9 @@ resources:
   - service.yaml
   - networkpolicy.yaml
   - postgres-exporter.yaml
-  - surco.yaml # role and database of Surco
+  - surco.yaml  # role and database of Surco
+  - vitral.yaml # and of Vitral
   - ../secrets/database/postgres-credentials.yaml # POSTGRES_PASSWORD (superuser)
   - ../secrets/database/postgres-metrics.yaml     # METRICS_PASSWORD (role "metrics", only statistics)
   - ../secrets/database/postgres-surco.yaml       # SURCO_PASSWORD: the same password is in secrets/surco/surco.yaml
+  - ../secrets/database/postgres-vitral.yaml      # VITRAL_PASSWORD: and in secrets/vitral/vitral.yaml
