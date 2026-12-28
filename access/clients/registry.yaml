@@ -73,6 +73,20 @@ spec:
   tokenEndpointAuthMethod: client_secret_basic
   secretName: hydra-client-ci-litline
 ---
+# Pipeline of xuty-lab/surco
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: ci-surco
+  namespace: identity
+spec:
+  clientName: ci-surco
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-ci-surco
+---
 # imagePullSecret of the namespace xuty-dev
 apiVersion: hydra.ory.sh/v1alpha1
 kind: OAuth2Client
@@ -142,6 +156,20 @@ spec:
   scope: registry
   tokenEndpointAuthMethod: client_secret_basic
   secretName: hydra-client-pull-litline
+---
+# imagePullSecret of the namespace surco
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: pull-surco
+  namespace: identity
+spec:
+  clientName: pull-surco
+  grantTypes: [client_credentials]
+  responseTypes: [token]
+  scope: registry
+  tokenEndpointAuthMethod: client_secret_basic
+  secretName: hydra-client-pull-surco
 ---
 # Flux: scans the tags of every image
 apiVersion: hydra.ory.sh/v1alpha1

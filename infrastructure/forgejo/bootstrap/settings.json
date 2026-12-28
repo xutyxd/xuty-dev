@@ -52,6 +52,13 @@
       "mirror": "https://github.com/litline/litline.git",
       "private": false,
       "actions": true
+    },
+    {
+      "name": "surco",
+      "seed": "https://github.com/litline/surco.git",
+      "mirror": "https://github.com/litline/surco.git",
+      "private": false,
+      "actions": true
     }
   ],
   "privileged_users": [

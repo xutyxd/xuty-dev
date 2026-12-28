@@ -106,7 +106,7 @@ repository on other domains, that file is the only one to change.
 | Variable | Here | What is there |
 | --- | --- | --- |
 | `BASE_DOMAIN` | `xuty.dev` | The homelab: website, `git`, `registry`, `grafana` |
-| `LITLINE_DOMAIN` | `litline.dev` | The products of litline: its website (the domain itself), Bia and Ory (`auth`, `api-auth`, `oauth`), `vitral`, and the ones to come |
+| `LITLINE_DOMAIN` | `litline.dev` | The products of litline: its website (the domain itself), Bia and Ory (`auth`, `api-auth`, `oauth`), `vitral`, `surco`, and the ones to come |
 
 - Bia, Kratos and Hydra go together: the session cookie and the passkeys belong to their domain. Changing it signs
   everybody out and invalidates every passkey and security key.
@@ -340,7 +340,7 @@ same credentials in two Secrets, one for Hydra and one for whoever uses them:
 
 ```bash
 # Pipeline of a repository: ci-<repository>
-for REPO in xuty.dev bia block-io vitral litline; do
+for REPO in xuty.dev bia block-io vitral litline surco; do
   SECRET="$(openssl rand -hex 32)"
   ./sops-secret.sh -n "hydra-client-ci-$REPO" -N identity -l CLIENT_ID="ci-$REPO" -l CLIENT_SECRET="$SECRET"
   ./sops-secret.sh -n "actions-$REPO" -N forgejo -l REGISTRY_USERNAME="ci-$REPO" -l REGISTRY_PASSWORD="$SECRET"
@@ -364,6 +364,7 @@ pull-identity identity
 pull-block-io block-io
 pull-vitral vitral
 pull-litline litline
+pull-surco surco
 pull-flux flux-system
 EOF
 shred -u /tmp/config.json; unset SECRET
@@ -376,11 +377,13 @@ SECRET="$(openssl rand -hex 32)"; TOKEN="$(openssl rand -hex 32)"
   -l DATABASE_PASSWORD="$(openssl rand -hex 32)" -l TRANSFER_SECRET="$(openssl rand -hex 32)"
 unset SECRET TOKEN
 
-# Service account of Surco in Vitral: the same secret in two Secrets, one for Hydra and one for Surco
-SECRET="$(openssl rand -hex 32)"
-./sops-secret.sh -n hydra-client-surco-vitral -N identity -l CLIENT_ID=surco-vitral -l CLIENT_SECRET="$SECRET"
-./sops-secret.sh -n surco -N surco -l VITRAL_CLIENT_SECRET="$SECRET"
-unset SECRET
+# Surco: the Hydra client that people enter with, and its service account in Vitral, each one in two Secrets
+SECRET="$(openssl rand -hex 32)"; ACCOUNT="$(openssl rand -hex 32)"
+./sops-secret.sh -n hydra-client-surco -N identity -l CLIENT_ID=surco -l CLIENT_SECRET="$SECRET"
+./sops-secret.sh -n hydra-client-surco-vitral -N identity -l CLIENT_ID=surco-vitral -l CLIENT_SECRET="$ACCOUNT"
+./sops-secret.sh -n surco -N surco -l OAUTH_CLIENT_SECRET="$SECRET" -l VITRAL_CLIENT_SECRET="$ACCOUNT" \
+  -l DATABASE_PASSWORD="$(openssl rand -hex 32)"
+unset SECRET ACCOUNT
 ```
 
 Secrets that come from an external service are better written to a temporary env file, so they do
@@ -566,7 +569,7 @@ read -rsp 'GitHub token: ' PAT; echo
 unset PAT
 ```
 
-A token only reaches one owner. Bia, Vitral, Block IO and the website of litline are in the organization `litline`, so they use
+A token only reaches one owner. Bia, Vitral, Surco, Block IO and the website of litline are in the organization `litline`, so they use
 another one with the same permissions and *Resource owner* `litline`. The bootstrap looks for it in
 `/secrets/mirrors/<owner>`, mounted in `cronjob.yaml`:
 
@@ -929,6 +932,26 @@ Other applications can keep their files there, each one with a service account. 
 1. Its client in `access/clients/`, like `surco.yaml`, with its Secret (step 5) listed in `access/kustomization.yaml`.
 2. Its profile in `access/vitral/applications.json`. A CronJob writes it to Keto every 10 minutes, and takes it away from
    any service account that is not there.
+3. Its namespace in `apps/vitral/networkpolicy.yaml`.
+
+## Surco
+
+[Surco](https://git.xuty.dev/xuty-lab/surco) (`apps/surco`, `https://surco.litline.dev`) is music by invitation. It keeps
+the songs in Vitral, with its service account, and only the records, the covers and the sessions in Postgres. **On
+trial**, and without backups.
+
+The music does not go through the tunnel either: it goes between each browser and `vitral-transfer`.
+
+Its database is created by hand, like the one of Vitral:
+
+```bash
+PASSWORD="$(kubectl -n surco get secret surco -o jsonpath='{.data.DATABASE_PASSWORD}' | base64 -d)"
+printf "CREATE ROLE surco LOGIN PASSWORD '%s';\nCREATE DATABASE surco OWNER surco;\n" "$PASSWORD" |
+  kubectl -n database exec -i postgres-0 -- psql -U postgres -v ON_ERROR_STOP=1
+unset PASSWORD
+```
+
+Until then its pod restarts over and over. The first administrator: `docs/despliegue.md` of its repository.
 
 ## Adding an app
 

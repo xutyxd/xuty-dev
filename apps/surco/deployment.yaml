@@ -1,0 +1,100 @@
+# The web and its API. Never the music: it goes directly between each device and the transfer service of Vitral
+# (apps/vitral/transfer.yaml). Source: https://git.xuty.dev/xuty-lab/surco
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: surco
+  namespace: surco
+spec:
+  replicas: 1 # what is left to write in Vitral is written from here, in order
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: surco
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: surco # allowed by the NetworkPolicies of postgres, keto and vitral
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: registry-pull # Hydra client pull-surco (secrets/surco)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # "node" in the image; the kubelet cannot check a user name
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: surco
+          image: surco # name and tag in kustomization.yaml, updated by Flux
+          ports:
+            - name: http
+              containerPort: 4500
+          env:
+            - name: PUBLIC_URL
+              value: https://surco.${LITLINE_DOMAIN}
+            # Angular answers 400 to any other Host
+            - name: NG_ALLOWED_HOSTS
+              value: localhost,surco.${LITLINE_DOMAIN}
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: surco
+                  key: DATABASE_PASSWORD
+            - name: DATABASE_URL
+              value: postgres://surco:$(DATABASE_PASSWORD)@postgres.database.svc.cluster.local:5432/surco
+            # The public address: it has to be the one Hydra signs
+            - name: OAUTH_ISSUER_URL
+              value: https://oauth.${LITLINE_DOMAIN}/
+            - name: OAUTH_CLIENT_ID
+              value: surco
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: surco
+                  key: OAUTH_CLIENT_SECRET
+            - name: KETO_READ_URL
+              value: http://keto-read.identity.svc.cluster.local
+            - name: AUTH_URL # Bia, in the browser: the account, and who gives the permissions
+              value: https://auth.${LITLINE_DOMAIN}
+            # Where the music is. Surco enters with its service account (access/clients/surco.yaml)
+            - name: VITRAL_URL
+              value: http://vitral.vitral.svc.cluster.local
+            - name: VITRAL_CLIENT_ID
+              value: surco-vitral
+            - name: VITRAL_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: surco
+                  key: VITRAL_CLIENT_SECRET
+          startupProbe: # the first start creates the tables
+            httpGet:
+              path: /health-check
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /health-check
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health-check
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi

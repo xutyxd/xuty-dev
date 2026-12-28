@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: surco
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+# Built by the pipeline of xuty-lab/surco. Flux changes the tag when there is a new version
+# (infrastructure/image-automation).
+images:
+  - name: surco
+    newName: registry.${BASE_DOMAIN}/surco
+    newTag: 1.0.0 # {"$imagepolicy": "flux-system:surco:tag"}

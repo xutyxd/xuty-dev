@@ -38,13 +38,19 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: vitral-applications
-        # Vitral: who can enter, and who administrates it. It never writes
+        # Vitral and Surco: who can enter, and who administrates them. They never write
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: vitral
           podSelector:
             matchLabels:
               app.kubernetes.io/name: vitral
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: surco
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: surco
       ports:
         - protocol: TCP
           port: 4466

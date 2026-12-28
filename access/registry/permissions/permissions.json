@@ -22,6 +22,10 @@
     "litline": {
       "owners": ["ci-litline"],
       "viewers": ["pull-litline"]
+    },
+    "surco": {
+      "owners": ["ci-surco"],
+      "viewers": ["pull-surco"]
     }
   }
 }

@@ -12,15 +12,18 @@ resources:
   - ../secrets/identity/hydra-client-forgejo.yaml # CLIENT_ID, CLIENT_SECRET of the Forgejo client
   - ../secrets/identity/hydra-client-grafana.yaml
   - ../secrets/identity/hydra-client-vitral.yaml
+  - ../secrets/identity/hydra-client-surco.yaml
   - ../secrets/identity/hydra-client-surco-vitral.yaml
   - ../secrets/identity/hydra-client-ci-xuty.dev.yaml
   - ../secrets/identity/hydra-client-ci-bia.yaml
   - ../secrets/identity/hydra-client-ci-block-io.yaml
   - ../secrets/identity/hydra-client-ci-vitral.yaml
   - ../secrets/identity/hydra-client-ci-litline.yaml
+  - ../secrets/identity/hydra-client-ci-surco.yaml
   - ../secrets/identity/hydra-client-pull-xuty-dev.yaml
   - ../secrets/identity/hydra-client-pull-identity.yaml
   - ../secrets/identity/hydra-client-pull-block-io.yaml
   - ../secrets/identity/hydra-client-pull-vitral.yaml
   - ../secrets/identity/hydra-client-pull-litline.yaml
+  - ../secrets/identity/hydra-client-pull-surco.yaml
   - ../secrets/identity/hydra-client-pull-flux.yaml

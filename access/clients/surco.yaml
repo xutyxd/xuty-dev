@@ -1,3 +1,29 @@
+# Hydra client of Surco: people log in to surco.<litline domain> with Ory (authorization code flow). Who can enter is
+# decided by Keto: `use` on Application:surco.
+# Surco reads the same secret from secrets/surco/surco.yaml.
+apiVersion: hydra.ory.sh/v1alpha1
+kind: OAuth2Client
+metadata:
+  name: surco
+  namespace: identity
+spec:
+  clientName: Surco
+  grantTypes:
+    - authorization_code
+    - refresh_token
+  responseTypes:
+    - code
+  scope: openid offline_access email profile
+  redirectUris:
+    - https://surco.${LITLINE_DOMAIN}/auth/callback
+  postLogoutRedirectUris:
+    - https://surco.${LITLINE_DOMAIN}/
+  tokenEndpointAuthMethod: client_secret_basic
+  # First-party application: Bia does not ask the user to grant consent.
+  skipConsent: true
+  skipLogoutConsent: true
+  secretName: hydra-client-surco
+---
 # Service account of Surco in Vitral: Surco keeps its music there, and asks for it by itself, without any person.
 # Vitral only takes tokens made for it (audience), and checks them with the public keys of Hydra (jwt).
 # What it can do: access/vitral/applications.json.

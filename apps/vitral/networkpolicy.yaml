@@ -1,5 +1,6 @@
-# Only Traefik reaches the web, and no pod reaches the internal port (4301). The transfer service does because it
-# is in the network of the node, which k3s always lets in, like the probes.
+# Only Traefik and the applications that keep their files here (access/vitral) reach the web, and no pod reaches the
+# internal port (4301). The transfer service does because it is in the network of the node, which k3s always lets in,
+# like the probes.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -16,6 +17,12 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: surco
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: surco
       ports:
         - protocol: TCP
           port: 4300

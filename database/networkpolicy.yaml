@@ -1,4 +1,4 @@
-# Only the identity namespace (Ory) and Vitral can reach Postgres.
+# Only the identity namespace (Ory), Vitral and Surco can reach Postgres.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -20,6 +20,12 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: vitral
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: surco
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: surco
         # Nightly dumps, and restores (backup/)
         - namespaceSelector:
             matchLabels:

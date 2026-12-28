@@ -37,9 +37,9 @@ spec:
             # Angular answers 400 to any other Host
             - name: NG_ALLOWED_HOSTS
               value: localhost,auth.${LITLINE_DOMAIN}
-            # Vitral gives its permissions from its own screens, as the administrator of Bia who is using it
+            # They give their permissions from their own screens, as the administrator of Bia who is using them
             - name: ALLOWED_ORIGINS
-              value: https://vitral.${LITLINE_DOMAIN}
+              value: https://vitral.${LITLINE_DOMAIN},https://surco.${LITLINE_DOMAIN}
             - name: KRATOS_BROWSER_URL # where the forms of the browser are sent
               value: https://api-auth.${LITLINE_DOMAIN}
             - name: KRATOS_PUBLIC_URL
