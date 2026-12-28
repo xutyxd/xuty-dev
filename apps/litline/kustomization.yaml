@@ -20,4 +20,4 @@ patches:
 images:
   - name: nginx # placeholder of the base
     newName: registry.${BASE_DOMAIN}/litline
-    newTag: 1.2.0 # {"$imagepolicy": "flux-system:litline:tag"}
+    newTag: 1.3.0 # {"$imagepolicy": "flux-system:litline:tag"}
