@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: identity
+resources:
+  - cronjob.yaml
+
+# Script and settings in Git. The generated name carries a hash of the content, so any change here makes the CronJob
+# point to a new ConfigMap.
+configMapGenerator:
+  - name: surco-administrators
+    files:
+      - administrators.py
+      - administrators.json

@@ -7,6 +7,7 @@ resources:
   - clients                       # Hydra clients, one per actor
   - registry                      # container registry: Oathkeeper rules and Keto permissions
   - vitral                        # Keto profiles of the applications that keep their files in Vitral
+  - surco                         # Keto profile of the first administrators of Surco
   - oathkeeper-sentinel-rule.yaml # keeps Oathkeeper Ready while no service is protected
   # Secrets of the layer (encrypted with SOPS, decrypted by Flux)
   - ../secrets/identity/hydra-client-forgejo.yaml # CLIENT_ID, CLIENT_SECRET of the Forgejo client

@@ -947,7 +947,8 @@ Its role and its database are created by the Job `postgres-surco` (`database/sur
 Surco restarts. Its password is in two Secrets, one for each namespace: change both, and delete the Job so Flux runs it
 again.
 
-The first administrator: `docs/despliegue.md` of its repository.
+The first administrators are declared in `access/surco/administrators.json`, by username. A CronJob gives them their
+profile in Keto every 10 minutes. It never takes one away: the rest of the people are managed in Surco.
 
 ## Adding an app
 

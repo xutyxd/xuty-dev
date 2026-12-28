@@ -33,6 +33,19 @@ spec:
               memory: 16Mi
             limits:
               memory: 64Mi
+        # How many inotify watchers each user can have, in the whole node. The 128 of Linux are shared by everything that
+        # runs as root, also the builds: without one left, "tauri build" fails with "Too many open files".
+        - name: inotify
+          image: moby/buildkit:v0.35.2 # the one of below, only for its shell
+          command: ["sh", "-c", "echo 1024 > /proc/sys/fs/inotify/max_user_instances"]
+          securityContext:
+            privileged: true # writes in /proc/sys
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
       containers:
         - name: buildkitd
           image: moby/buildkit:v0.35.2

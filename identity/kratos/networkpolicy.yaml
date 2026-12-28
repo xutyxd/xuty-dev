@@ -60,6 +60,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: bia-admins
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: surco-administrators
       ports:
         - protocol: TCP
           port: 4434
