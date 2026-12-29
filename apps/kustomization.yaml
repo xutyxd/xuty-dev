@@ -14,4 +14,4 @@ resources:
   - ../secrets/vitral/vitral.yaml          # database, Hydra client, Block IO and transfer service
   - ../secrets/surco/registry-pull.yaml    # Hydra client pull-surco (dockerconfigjson)
   - ../secrets/surco/surco.yaml            # database, Hydra client and service account in Vitral
-  # - ../secrets/surco/surco-work.yaml     # upload key of surco-work. Only once the file exists
+  - ../secrets/surco/surco-work.yaml      # upload key of surco-work: 90 days

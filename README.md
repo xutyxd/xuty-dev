@@ -956,8 +956,15 @@ CronJob writes them to Keto every 10 minutes. It never takes one away: the rest 
 ### Surco: the links of YouTube
 
 `surco-work` (`apps/surco/work.yaml`) takes the links that wait in "Traer de YouTube", one by one, and leaves drafts. It is
-another image of the same repository, `registry.<domain>/surco-work`, always with the version of Surco. It only has an
-upload key. What it needs the first time:
+another image of the same repository, `registry.<domain>/surco-work`, always with the version of Surco.
+
+**Why it has a key, and why it is made with an account of Surco.** `surco-work` is a program outside of Surco, so it has to
+say who it is each time that it asks for a link or leaves a draft. The key is like a pass that a person lends it: it does
+the work in the name of that person, it can only make drafts, and it stops when it expires, when it is deleted in Surco or
+when that person loses the permission. Only Surco can make it, and it only shows it once. The Secret is that same key,
+encrypted, for the cluster to give it to the pod.
+
+What it needs the first time:
 
 1. **The permission before the image**: `surco-work` in `access/registry/permissions/permissions.json`. The CronJob takes up
    to 10 minutes, and until then the pipeline of Surco cannot push it, so there is no version.
