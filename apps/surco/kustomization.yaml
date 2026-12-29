@@ -7,9 +7,14 @@ resources:
   - service.yaml
   - ingress.yaml
   - networkpolicy.yaml
+  - work.yaml # it waits for its image and its key (README, "Surco: the links of YouTube")
 # Built by the pipeline of xuty-lab/surco. Flux changes the tag when there is a new version
 # (infrastructure/image-automation).
 images:
   - name: surco
     newName: registry.${BASE_DOMAIN}/surco
+    newTag: 1.15.0 # {"$imagepolicy": "flux-system:surco:tag"}
+  # Built with it and pushed before it: always the same version
+  - name: surco-work
+    newName: registry.${BASE_DOMAIN}/surco-work
     newTag: 1.15.0 # {"$imagepolicy": "flux-system:surco:tag"}

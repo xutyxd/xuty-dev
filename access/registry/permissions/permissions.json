@@ -26,6 +26,10 @@
     "surco": {
       "owners": ["ci-surco"],
       "viewers": ["pull-surco"]
+    },
+    "surco-work": {
+      "owners": ["ci-surco"],
+      "viewers": ["pull-surco"]
     }
   }
 }

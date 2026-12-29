@@ -953,6 +953,32 @@ again.
 Its profiles and its first administrators, by username, are declared in `access/administrators/administrators.json`. A
 CronJob writes them to Keto every 10 minutes. It never takes one away: the rest of the people are managed in Surco.
 
+### Surco: the links of YouTube
+
+`surco-work` (`apps/surco/work.yaml`) takes the links that wait in "Traer de YouTube", one by one, and leaves drafts. It is
+another image of the same repository, `registry.<domain>/surco-work`, always with the version of Surco. It only has an
+upload key. What it needs the first time:
+
+1. **The permission before the image**: `surco-work` in `access/registry/permissions/permissions.json`. The CronJob takes up
+   to 10 minutes, and until then the pipeline of Surco cannot push it, so there is no version.
+2. **The image**, with the next version of Surco. Flux writes its tag, and until then the pod is in `ImagePullBackOff`.
+3. **The key**: in Surco, "Subir música" → "Subir desde un terminal". Whoever makes it needs to be allowed to upload and to
+   manage the catalogue, and the drafts are theirs. Until its Secret exists the pod is in `CreateContainerConfigError`, and
+   then it starts by itself. The Secret and its line go in the same commit:
+
+```bash
+read -rsp 'Key of Surco: ' KEY; echo
+./sops-secret.sh -n surco-work -N surco -l SURCO_KEY="$KEY"
+unset KEY
+sed -i 's|^  # - ../secrets/surco/surco-work.yaml|  - ../secrets/surco/surco-work.yaml|' apps/kustomization.yaml
+```
+
+**The key lasts 90 days.** Then the pod does not stay up and the alert arrives. Make another one, and store it with the same
+command plus `--edit`. After the commit: `kubectl -n surco rollout restart deploy/surco-work`.
+
+**When every link fails at once**, `yt-dlp` is old, because YouTube changes. Run the workflow of Surco by hand (Actions →
+Run workflow), which builds the last version again with the last `yt-dlp`, and then the same `rollout restart`.
+
 ## Adding an app
 
 Its image, if it is built here: [Adding an image](#adding-an-image).

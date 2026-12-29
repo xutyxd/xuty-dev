@@ -38,6 +38,9 @@ spec:
           env:
             - name: PUBLIC_URL
               value: https://surco.${LITLINE_DOMAIN}
+            # Who brings the links (work.yaml) enters through the Service. No browser can have this origin
+            - name: ALLOWED_ORIGINS
+              value: http://surco.surco.svc.cluster.local
             # Angular answers 400 to any other Host
             - name: NG_ALLOWED_HOSTS
               value: localhost,surco.${LITLINE_DOMAIN}

@@ -1,4 +1,5 @@
-# Only Traefik reaches the web, and VictoriaMetrics the metrics, which have their own port.
+# Only Traefik and who brings the links (work.yaml) reach the web, and VictoriaMetrics the metrics, which have their own
+# port.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -15,6 +16,9 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: surco-work
       ports:
         - protocol: TCP
           port: 4500
@@ -28,3 +32,51 @@ spec:
       ports:
         - protocol: TCP
           port: 9090
+---
+# What yt-dlp and ffmpeg open comes from outside, so they cannot look around: neither the rest of the cluster nor the
+# local network. The exception is UDP, for the songs: the transfer service of Vitral is in the network of the node, and
+# each connection has its own port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: surco-work
+  namespace: surco
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: surco-work
+  policyTypes: ["Egress"]
+  egress:
+    - to: # DNS
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to: # its links, and the drafts
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: surco
+      ports:
+        - protocol: TCP
+          port: 4500
+    - to: # YouTube
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10]
+      ports:
+        - protocol: TCP
+          port: 443
+    - to: # the songs, to the transfer service of Vitral
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: UDP
+          port: 1024
+          endPort: 65535

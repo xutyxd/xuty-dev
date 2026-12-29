@@ -1,0 +1,65 @@
+# Brings the links of YouTube that wait in Surco, one by one, and leaves drafts for a curator. It enters with an upload
+# key, as any person who uploads from a terminal: it has neither the database nor the account of Vitral.
+#
+# The key is made in Surco ("Subir música", "Subir desde un terminal") and lasts 90 days. When it ends, the program ends
+# too, and the alert of the pods that do not stay up says so. README, "Surco: the links of YouTube".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: surco-work
+  namespace: surco
+spec:
+  replicas: 1 # one link at a time, also for YouTube
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: surco-work
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: surco-work # not "surco": postgres, keto and vitral do not let this one in
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: registry-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # "node" in the image; the kubelet cannot check a user name
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: work
+          image: surco-work # name and tag in kustomization.yaml, the version of Surco
+          # The same version is built again when YouTube changes and yt-dlp is old
+          imagePullPolicy: Always
+          env:
+            - name: SURCO_URL
+              value: http://surco.surco.svc.cluster.local
+            - name: SURCO_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: surco-work
+                  key: SURCO_KEY
+            - name: XDG_CACHE_HOME # of yt-dlp
+              value: /tmp/cache
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp # the videos of one link, only while it lasts
+          emptyDir:
+            sizeLimit: 10Gi
