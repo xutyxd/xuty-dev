@@ -13,8 +13,8 @@ resources:
 images:
   - name: surco
     newName: registry.${BASE_DOMAIN}/surco
-    newTag: 1.16.0 # {"$imagepolicy": "flux-system:surco:tag"}
+    newTag: 1.17.0 # {"$imagepolicy": "flux-system:surco:tag"}
   # Built with it and pushed before it: always the same version
   - name: surco-work
     newName: registry.${BASE_DOMAIN}/surco-work
-    newTag: 1.16.0 # {"$imagepolicy": "flux-system:surco:tag"}
+    newTag: 1.17.0 # {"$imagepolicy": "flux-system:surco:tag"}
