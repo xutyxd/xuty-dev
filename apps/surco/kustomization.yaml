@@ -12,4 +12,4 @@ resources:
 images:
   - name: surco
     newName: registry.${BASE_DOMAIN}/surco
-    newTag: 1.12.0 # {"$imagepolicy": "flux-system:surco:tag"}
+    newTag: 1.13.0 # {"$imagepolicy": "flux-system:surco:tag"}
