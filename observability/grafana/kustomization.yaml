@@ -23,6 +23,7 @@ configMapGenerator:
       - dashboards/deployments.json
       - dashboards/data.json
       - dashboards/block-io.json
+      - dashboards/surco.json
     options:
       disableNameSuffixHash: true
       annotations:

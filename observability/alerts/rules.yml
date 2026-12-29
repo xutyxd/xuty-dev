@@ -75,6 +75,26 @@ groups:
           summary: 'No metrics from {{ $labels.job }} ({{ $labels.instance }})'
           description: The alerts that depend on them do not work until they come back.
 
+  - name: surco
+    rules:
+      # Not the first failure: they are repeated. A third of 3 hours is one of the hourly ones, or an hour of the others
+      - alert: SurcoTaskFailing
+        expr: |
+          sum by (task) (increase_prometheus(surco_task_failures_total[3h]))
+          / sum by (task) (increase_prometheus(surco_task_duration_seconds_count[3h])) > 0.3
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Surco does not manage to finish "{{ $labels.task }}"'
+          description: 'kubectl -n surco logs deploy/surco | grep "Task failed"'
+      - alert: SurcoNotWritten
+        expr: min_over_time(surco_records_pending[1h]) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value }} records of Surco have been waiting for Vitral for an hour'
+          description: 'What was changed is not seen by who listens. kubectl -n surco logs deploy/surco | grep "not written"'
+
   - name: flux
     rules:
       - alert: FluxNotReady

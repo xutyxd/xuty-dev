@@ -1,4 +1,4 @@
-# Only Traefik reaches the web.
+# Only Traefik reaches the web, and VictoriaMetrics the metrics, which have their own port.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -18,3 +18,13 @@ spec:
       ports:
         - protocol: TCP
           port: 4500
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: victoria-metrics
+      ports:
+        - protocol: TCP
+          port: 9090

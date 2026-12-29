@@ -23,6 +23,10 @@ tests:
       # It restarted long ago, and its metrics have just started to arrive
       - { series: 'kube_pod_container_status_restarts_total{namespace="n", pod="old", container="c"}', values: _x1480 4x520 }
       - { series: 'kube_deployment_status_replicas_unavailable{namespace="n", deployment="d"}', values: 0x1000 1x10 0x990 }
+      # A failure now and then, and a record that waits for 20 minutes
+      - { series: 'surco_task_failures_total{task="sync", pod="s"}', values: 0x1000 1x500 2x500 }
+      - { series: 'surco_task_duration_seconds_count{task="sync", pod="s"}', values: 1+1x2000 }
+      - { series: 'surco_records_pending{pod="s"}', values: 0x1000 2x20 0x980 }
       - { series: 'gotk_resource_info{customresource_kind="Kustomization", exported_namespace="flux-system", name="apps", ready="True"}', values: 1x2000 }
       - { series: 'gotk_resource_info{customresource_kind="ImagePolicy", exported_namespace="flux-system", name="x", ready="False", suspended="true"}', values: 1x2000 }
       # A failed run, and a good one after it
@@ -37,6 +41,8 @@ tests:
       - { eval_time: 25h, alertname: CrashLooping }
       - { eval_time: 1008m, alertname: ServiceDown }
       - { eval_time: 25h, alertname: ServiceDown }
+      - { eval_time: 25h, alertname: SurcoTaskFailing }
+      - { eval_time: 1021m, alertname: SurcoNotWritten }
       - { eval_time: 25h, alertname: TunnelDown }
       - { eval_time: 25h, alertname: FluxNotReady }
       - { eval_time: 25h, alertname: BackupFailed }
@@ -126,3 +132,28 @@ tests:
         exp_alerts:
           - exp_labels: { severity: critical, namespace: backup, cronjob: backup }
             exp_annotations: { summary: The last good backup is 27 hours old, description: 'kubectl -n backup get cronjobs,jobs' }
+
+  - name: Surco does not finish what it has to do
+    interval: 1m
+    input_series:
+      - { series: 'surco_task_failures_total{task="sync", pod="s"}', values: 0x60 1+1x240 }
+      - { series: 'surco_task_duration_seconds_count{task="sync", pod="s"}', values: 1+1x300 }
+      # Once each hour: one of three is enough
+      - { series: 'surco_task_failures_total{task="check", pod="s"}', values: 0x190 1x110 }
+      - { series: 'surco_task_duration_seconds_count{task="check", pod="s"}', values: 0x59 1x60 2x60 3x60 4x61 }
+      - { series: 'surco_records_pending{pod="s"}', values: 0x60 3x240 }
+    alert_rule_test:
+      - { eval_time: 1h, alertname: SurcoTaskFailing }
+      - eval_time: 4h
+        alertname: SurcoTaskFailing
+        exp_alerts:
+          - exp_labels: { severity: warning, task: sync }
+            exp_annotations: { summary: 'Surco does not manage to finish "sync"', description: 'kubectl -n surco logs deploy/surco | grep "Task failed"' }
+          - exp_labels: { severity: warning, task: check }
+            exp_annotations: { summary: 'Surco does not manage to finish "check"', description: 'kubectl -n surco logs deploy/surco | grep "Task failed"' }
+      - { eval_time: 110m, alertname: SurcoNotWritten }
+      - eval_time: 3h
+        alertname: SurcoNotWritten
+        exp_alerts:
+          - exp_labels: { severity: warning, pod: s }
+            exp_annotations: { summary: '3 records of Surco have been waiting for Vitral for an hour', description: 'What was changed is not seen by who listens. kubectl -n surco logs deploy/surco | grep "not written"' }

@@ -71,6 +71,22 @@ scrape_configs:
       - source_labels: [__meta_kubernetes_pod_name]
         target_label: pod
 
+  - job_name: surco
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: [surco] }
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: metrics
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+    metric_relabel_configs:
+      # Of Node, only what the dashboard uses
+      - source_labels: [__name__]
+        regex: surco_.+|nodejs_eventloop_lag_p99_seconds|process_(cpu_seconds_total|resident_memory_bytes|start_time_seconds)
+        action: keep
+
   - job_name: flux
     kubernetes_sd_configs:
       - role: pod

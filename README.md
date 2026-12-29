@@ -785,6 +785,7 @@ Prometheus with much less memory. Only Grafana is exposed, at `grafana.<domain>`
 | Deployments | Pipelines, what Flux applied and what it could not |
 | Data | Backups, Postgres and the space of each volume |
 | Block IO | What the files weigh and take, speed, and damage |
+| Surco | What is listened to and from where, whether what is proposed is liked, services outside, and who changed the catalogue |
 
 If Ory or Grafana fail, metrics and logs can still be read from the node, or through an SSH tunnel
 (`ssh -L 8428:127.0.0.1:8428 -L 9428:127.0.0.1:9428 <user>@<node>`):
@@ -827,6 +828,7 @@ and the look of the emails, the same as the ones of Kratos, in `email.tmpl`:
 | Cluster | A container that does not stay up, a service that is not available, a tunnel without connections, metrics that stop arriving |
 | Flux | Something in Git that cannot be applied |
 | Backups | A failed one, more than 26 hours without a good one, more than 8 days without a restore test |
+| Surco | A background task that goes on failing, records that wait for Vitral for an hour |
 
 `rules_test.yml` holds their tests; its first lines say how to run them.
 

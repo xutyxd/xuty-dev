@@ -33,6 +33,8 @@ spec:
           ports:
             - name: http
               containerPort: 4500
+            - name: metrics
+              containerPort: 9090
           env:
             - name: PUBLIC_URL
               value: https://surco.${LITLINE_DOMAIN}
@@ -72,6 +74,12 @@ spec:
                   key: VITRAL_CLIENT_SECRET
             - name: INSTALLERS_REPOSITORY # in GitHub: the app is downloaded from its releases, not through the tunnel
               value: litline/surco
+            # Who runs this, for MusicBrainz, Wikidata and ListenBrainz: they get it with each question about the music of
+            # the catalogue. It has to be a real address. Without it, nothing is asked to them
+            - name: METADATA_CONTACT
+              value: surco@litline.dev
+            - name: METRICS_PORT # for VictoriaMetrics (observability/victoria-metrics/scrape.yml)
+              value: "9090"
           startupProbe: # the first start creates the tables
             httpGet:
               path: /health-check

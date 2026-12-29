@@ -122,6 +122,16 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
+              kubernetes.io/metadata.name: surco
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: surco
+      ports:
+        - protocol: TCP
+          port: 9090
+    - to:
+        - namespaceSelector:
+            matchLabels:
               kubernetes.io/metadata.name: flux-system
       ports:
         - protocol: TCP
